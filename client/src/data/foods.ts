@@ -1,9 +1,10 @@
-import { get, put } from '@/lib/api';
+import { del, get, put } from '@/lib/api';
+import { getDefaultCurrency } from '@/lib/currency';
 import { mutate, setLive } from '@/lib/liveStore';
 import { NUTRIENT_KEYS, emptyTotals, num } from '@/lib/nutrition';
 import type { FoodItem } from './types';
 
-// API: GET /api/foods, PUT /api/foods/:barcode – a catalog shared by all
+// API: GET /api/foods, PUT/DELETE /api/foods/:barcode – a catalog shared by all
 // users of this deployment. Nutrition per 100 g.
 
 export function normalizeFood(raw: Partial<FoodItem>): FoodItem {
@@ -18,7 +19,7 @@ export function normalizeFood(raw: Partial<FoodItem>): FoodItem {
     servingSize: num(raw.servingSize) || 100,
     servingUnit: raw.servingUnit || 'g',
     totalWeight,
-    price: { amount, currency: raw.price?.currency || 'EUR', store: raw.price?.store || '', date: num(raw.price?.date) },
+    price: { amount, currency: raw.price?.currency || getDefaultCurrency(), store: raw.price?.store || '', date: num(raw.price?.date) },
     costPerGram: totalWeight > 0 ? amount / totalWeight : 0,
     nutritionalInfo,
     lastUpdated: num(raw.lastUpdated),
@@ -50,6 +51,15 @@ export function saveFood(draft: FoodDraft): { food: FoodItem; saved: Promise<unk
   return { food, saved };
 }
 const foodsKey = () => foodsLiveKey;
+
+/** Remove an item from the catalog. Diary entries keep their own snapshot of nutrition and price. */
+export function deleteFood(barcode: string) {
+  return mutate(
+    [foodsKey()],
+    () => setLive<FoodItem[]>(foodsKey(), (list) => list.filter((f) => f.barcode !== barcode)),
+    () => del(`/foods/${encodeURIComponent(barcode)}`),
+  );
+}
 
 /** Case- and accent-insensitive search over name and brand, best matches first. */
 export function searchFoods(foods: FoodItem[], term: string, rank?: (f: FoodItem) => number): FoodItem[] {

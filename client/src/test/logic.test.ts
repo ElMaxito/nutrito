@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, dayRange, formatDayShort, isValidDayKey, toDayKey } from '@/lib/dates';
 import { costFor, foodFromLogItem, makeLogItem, nutritionFor, rescaleItem, sumItems } from '@/lib/nutrition';
 import { buildDayView } from '@/data/dayView';
 import { searchFoods } from '@/data/foods';
-import { parseQuantity } from '@/data/openFoodFacts';
+import { parseQuantity, pickProductName } from '@/data/openFoodFacts';
+import { getDefaultCurrency, rememberCurrency } from '@/lib/currency';
 import type { Entry, FoodItem, MealType } from '@/data/types';
 
 const food = (over: Partial<FoodItem> = {}): FoodItem => ({
@@ -153,5 +154,56 @@ describe('pastMeals', () => {
       ['2026-09-23', 'lunch', 2],
     ]);
     expect(meals[1].entries.map((x) => [x.item.name, x.item.servingSize])).toEqual([['tofu', 190], ['pasta', 125]]);
+  });
+});
+
+describe('pickProductName', () => {
+  const product = { product_name: 'Haferflocken', product_name_en: 'Oats', product_name_de: 'Haferflocken', product_name_fr: 'Flocons d’avoine', generic_name: 'Cereal' };
+  it('prefers the name in the given language', () => {
+    expect(pickProductName(product, 'en-US')).toBe('Oats');
+    expect(pickProductName(product, 'de-DE')).toBe('Haferflocken');
+    expect(pickProductName(product, 'fr')).toBe('Flocons d’avoine');
+  });
+  it('falls back to product_name, English, German, then the generic name', () => {
+    expect(pickProductName({ product_name: 'Plain', product_name_en: 'Oats' }, 'it-IT')).toBe('Plain');
+    expect(pickProductName({ product_name: ' ', product_name_en: 'Oats', product_name_de: 'Hafer' }, 'it')).toBe('Oats');
+    expect(pickProductName({ product_name_de: 'Hafer', generic_name: 'Cereal' }, 'it')).toBe('Hafer');
+    expect(pickProductName({ generic_name: 'Cereal' }, 'it')).toBe('Cereal');
+    expect(pickProductName({}, 'en')).toBe('');
+  });
+  it('copes with an unknown locale', () => {
+    expect(pickProductName({ product_name: 'Plain', product_name_en: 'Oats' }, '')).toBe('Plain');
+  });
+});
+
+describe('default currency', () => {
+  const store = new Map<string, string>();
+  const stub = () =>
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+  afterEach(() => {
+    store.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('is EUR until a currency is remembered', () => {
+    stub();
+    expect(getDefaultCurrency()).toBe('EUR');
+    rememberCurrency(' usd ');
+    expect(getDefaultCurrency()).toBe('USD');
+  });
+  it('ignores invalid codes', () => {
+    stub();
+    rememberCurrency('dollars');
+    rememberCurrency('');
+    expect(getDefaultCurrency()).toBe('EUR');
+  });
+  it('uses VITE_DEFAULT_CURRENCY as the fallback, and works without storage', () => {
+    vi.stubEnv('VITE_DEFAULT_CURRENCY', 'chf');
+    expect(getDefaultCurrency()).toBe('CHF'); // no localStorage in node
+    expect(() => rememberCurrency('GBP')).not.toThrow();
   });
 });

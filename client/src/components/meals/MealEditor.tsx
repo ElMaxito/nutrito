@@ -12,6 +12,7 @@ import { useUid } from '@/lib/auth';
 import { background } from '@/lib/notify';
 import { nutritionFor } from '@/lib/nutrition';
 import { round } from '@/lib/format';
+import { getDefaultCurrency } from '@/lib/currency';
 import { toast } from 'sonner';
 
 export function MealEditor({ meal, onClose }: { meal: Meal | null; onClose: () => void }) {
@@ -25,7 +26,7 @@ export function MealEditor({ meal, onClose }: { meal: Meal | null; onClose: () =
   const [showErrors, setShowErrors] = useState(false);
 
   const totals = mealTotals(foods);
-  const currency = foods[0]?.food.price.currency ?? 'EUR';
+  const currency = foods[0]?.food.price.currency ?? getDefaultCurrency();
 
   const save = () => {
     const valid = foods.filter((f) => f.quantity > 0);

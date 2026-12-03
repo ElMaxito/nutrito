@@ -2,6 +2,7 @@ import { del, get, put } from '@/lib/api';
 import { mutate, setLive } from '@/lib/liveStore';
 import { costFor, emptyTotals, NUTRIENT_KEYS, newId, num, nutritionFor } from '@/lib/nutrition';
 import { normalizeFood } from './foods';
+import { getDefaultCurrency } from '@/lib/currency';
 import type { Meal, MealFood, NutritionalInfo } from './types';
 
 // API: GET /api/meals, PUT/DELETE /api/meals/:id. Each ingredient keeps a
@@ -37,7 +38,7 @@ function toMeal(d: MealDoc): Meal {
     prepTimeMinutes: num(d.prepTimeMinutes),
     foods,
     totalNutrition: nutrition,
-    totalCost: { amount: cost, currency: foods[0]?.food.price.currency ?? 'EUR' },
+    totalCost: { amount: cost, currency: foods[0]?.food.price.currency ?? getDefaultCurrency() },
     lastUpdated: num(d.lastUpdated),
   };
 }
