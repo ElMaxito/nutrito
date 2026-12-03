@@ -17,11 +17,11 @@ Everything runs on Cloudflare's free tier, in a single Worker:
 1. Click **Deploy to Cloudflare** in the [README](../README.md). Sign in to (or create) a free Cloudflare account.
 2. Cloudflare copies the repository to your GitHub account, creates the D1 database `nutrito` and deploys the Worker.
    (`wrangler.jsonc` deliberately has no `database_id`, which is what lets the button provision one.)
-3. Open the Worker URL (`https://nutrito.<your-subdomain>.workers.dev`). **The first visitor creates the
-   owner account** – do it right away; sign-ups are closed afterwards.
-4. Account menu → **Household & Account** → **Create invite link** and send it to your partner. The link works once,
+3. In Cloudflare, open **Workers & Pages → `nutrito` → Domains** and make sure the **Worker URL** (`nutrito.<your-subdomain>.workers.dev`) toggle is enabled — or add a custom domain under **Custom Domains and Routes**.
+4. Open your new URL. **The first visitor creates the owner account** – do it right away; sign-ups are closed afterwards.
+5. Account menu → **Household & Account** → **Create invite link** and send it to your partner. The link works once,
    for 7 days. They get their own private diary; the food catalog is shared.
-5. Optional: add a custom domain under the Worker's *Settings → Domains & Routes*, and install the app to your Home Screen.
+6. Optional: click **Enable Access →** right below the Worker URL on the *Domains* tab to put the whole app behind **Cloudflare Zero Trust Access** (free for up to 50 users, see section 5), and install the app to your Home Screen.
 
 Every push to your fork's production branch redeploys.
 

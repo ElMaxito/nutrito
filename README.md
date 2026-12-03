@@ -31,9 +31,10 @@ Most calorie trackers lock basic features like barcode scanning behind monthly s
 
 Click **Deploy to Cloudflare** above, or see [docs/DEPLOY.md](docs/DEPLOY.md). Cloudflare copies the repo into your account, creates a D1 SQLite database and deploys one Worker — all on the **free tier**, with **nothing to configure**.
 
-1. Open your new URL. The **first visitor creates the owner account** (do this right away; sign-ups close afterwards).
-2. Optional: invite your partner or family with a single-use **invite link** under *Household & account*.
-3. Add the app to your phone's Home Screen.
+1. In Cloudflare, open your deployed Worker → **Domains** and make sure the **Worker URL** (`*.workers.dev`) toggle is switched on (or add a custom domain).
+2. Open your new URL. The **first visitor creates the owner account** (do this right away; sign-ups close afterwards).
+3. Optional: invite your partner or family with a single-use **invite link** under *Household & account*, or click **Enable Access →** under your Worker URL to add Cloudflare Zero Trust in front of it for free.
+4. Add the app to your phone's Home Screen.
 
 ## Connect an AI agent (MCP)
 

@@ -72,13 +72,12 @@ function GoalEditor({ onClose }: { onClose: () => void }) {
     const totalKcal = Math.round(kg * kcalPerKg);
     const fat = Math.round(kg * 0.8);
     const carbs = Math.max(50, Math.round((totalKcal - protein * 4 - fat * 9) / 4));
-    const fiber = Math.max(30, Math.round((totalKcal / 1000) * 18));
     setF((prev) => ({
       ...prev,
       protein: String(protein),
       carbs: String(carbs),
       fat: String(fat),
-      fiber: String(fiber),
+      fiber: String(Math.max(30, Math.round(p(prev.fiber)))),
     }));
   };
   const field = (key: keyof typeof f, label: string, unit: string) => (

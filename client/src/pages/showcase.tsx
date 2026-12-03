@@ -241,9 +241,8 @@ export default function ShowcasePage() {
                 </div>
                 <div className="rounded-xl bg-white p-3.5 shadow-sm">
                   <div className="text-xs text-slate-500">{t('sc.suggestedFiber')}</div>
-                  <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-                    {Math.max(35, Math.round(weightKg * 0.55))} g
-                  </div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900">≥ 30 g</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">{t('sc.suggestedFiberHint')}</div>
                 </div>
               </div>
               <p className="mt-4 text-xs leading-relaxed text-emerald-900/80">
