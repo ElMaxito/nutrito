@@ -94,7 +94,7 @@ export default function DiaryPage() {
         defaultName={saving ? `${MEAL_LABELS[saving]} ${formatDayShort(day)}` : ''}
         itemCount={saving ? view.meals[saving].entries.length : 0}
         onClose={() => setSaving(null)}
-        onSave={(name) => saving && actions.saveAsMeal(name, view.meals[saving].entries)}
+        onSave={(name, shared) => saving && actions.saveAsMeal(name, view.meals[saving].entries, shared)}
       />
     </div>
   );

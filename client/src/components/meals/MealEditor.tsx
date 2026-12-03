@@ -19,6 +19,7 @@ export function MealEditor({ meal, onClose }: { meal: Meal | null; onClose: () =
   const uid = useUid();
   const [name, setName] = useState(meal?.name ?? '');
   const [description, setDescription] = useState(meal?.description ?? '');
+  const [shared, setShared] = useState(meal ? Boolean(meal.shared) : true);
   const [foods, setFoods] = useState<Array<MealFood & { key: string; text: string }>>(() =>
     (meal?.foods ?? []).map((f, i) => ({ ...f, key: `${f.food.barcode}-${i}`, text: String(round(f.quantity, 1)) })),
   );
@@ -34,7 +35,13 @@ export function MealEditor({ meal, onClose }: { meal: Meal | null; onClose: () =
       setShowErrors(true);
       return;
     }
-    const input = { name, description, prepTimeMinutes: meal?.prepTimeMinutes, foods: valid.map(({ food, quantity }) => ({ food, quantity })) };
+    const input = {
+      name,
+      description,
+      prepTimeMinutes: meal?.prepTimeMinutes,
+      shared,
+      foods: valid.map(({ food, quantity }) => ({ food, quantity })),
+    };
     background(saveMeal(uid, input, meal?.id), 'Could not save meal');
     toast.success(meal ? 'Meal updated' : 'Meal created');
     onClose();
@@ -58,6 +65,15 @@ export function MealEditor({ meal, onClose }: { meal: Meal | null; onClose: () =
               maxLength={60}
             />
             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Notes (optional)" rows={2} />
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 select-none">
+              <input
+                type="checkbox"
+                checked={shared}
+                onChange={(e) => setShared(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 accent-primary"
+              />
+              <span>Share with household (visible to invited members)</span>
+            </label>
           </div>
 
           <div className="space-y-2">

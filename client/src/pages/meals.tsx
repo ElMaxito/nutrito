@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CalendarPlus, ChevronDown, MoreVertical, Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react';
+import { CalendarPlus, ChevronDown, Copy, MoreVertical, Pencil, Plus, Search, Trash2, Users, UtensilsCrossed } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -9,7 +10,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { MacroPills } from '@/components/diary/MacroPills';
 import { MealEditor } from '@/components/meals/MealEditor';
-import { deleteMeal } from '@/data/meals';
+import { deleteMeal, saveMeal } from '@/data/meals';
 import { fold } from '@/data/foods';
 import { MEAL_LABELS, MEAL_TYPES, mealForTime, type Meal, type MealType } from '@/data/types';
 import { useMeals } from '@/hooks/data';
@@ -69,6 +70,19 @@ export default function MealsPage() {
               meal={meal}
               onAdd={() => setAdding(meal)}
               onEdit={() => setEditing(meal)}
+              onDuplicate={() => {
+                background(
+                  saveMeal(uid, {
+                    name: `${meal.name} (copy)`,
+                    description: meal.description,
+                    prepTimeMinutes: meal.prepTimeMinutes,
+                    foods: meal.foods,
+                    shared: true,
+                  }),
+                  'Could not duplicate meal',
+                );
+                toast.success(`Duplicated "${meal.name}"`);
+              }}
               onDelete={() => setDeleting(meal)}
             />
           ))}
@@ -88,14 +102,29 @@ export default function MealsPage() {
   );
 }
 
-function MealCard({ meal, onAdd, onEdit, onDelete }: { meal: Meal; onAdd: () => void; onEdit: () => void; onDelete: () => void }) {
+function MealCard({
+  meal, onAdd, onEdit, onDuplicate, onDelete,
+}: {
+  meal: Meal; onAdd: () => void; onEdit: () => void; onDuplicate: () => void; onDelete: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const n = meal.totalNutrition;
+  const proteinDensity = n.calories > 0 ? (n.protein / n.calories) * 100 : 0;
+  const proteinPerUnitCost = meal.totalCost.amount > 0 ? n.protein / meal.totalCost.amount : 0;
+  const canEdit = meal.isOwner !== false;
+
   return (
     <div className="rounded-xl border border-gray-100 bg-white shadow-md">
       <div className="flex items-start gap-2 p-4 pb-2">
         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <h3 className="text-lg font-semibold leading-snug">{meal.name}</h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h3 className="text-lg font-semibold leading-snug">{meal.name}</h3>
+            {meal.shared && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                <Users className="h-3 w-3" /> Shared
+              </span>
+            )}
+          </div>
           {meal.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{meal.description}</p>}
         </button>
         <DropdownMenu>
@@ -105,10 +134,13 @@ function MealCard({ meal, onAdd, onEdit, onDelete }: { meal: Meal; onAdd: () => 
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-            <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
-              <Trash2 className="mr-2 h-4 w-4" /> Delete
-            </DropdownMenuItem>
+            {canEdit && <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
+            <DropdownMenuItem onClick={onDuplicate}><Copy className="mr-2 h-4 w-4" /> Duplicate</DropdownMenuItem>
+            {canEdit && (
+              <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+                <Trash2 className="mr-2 h-4 w-4" /> Delete
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -119,6 +151,14 @@ function MealCard({ meal, onAdd, onEdit, onDelete }: { meal: Meal; onAdd: () => 
           {meal.totalCost.amount.toFixed(2)} {meal.totalCost.currency}
         </span>
       </div>
+
+      {(proteinDensity > 0 || n.fiber > 0) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 text-xs text-muted-foreground tabular-nums">
+          {proteinDensity > 0 && <span>{proteinDensity.toFixed(1)} g P / 100 kcal</span>}
+          {proteinPerUnitCost > 0 && <span>{Math.round(proteinPerUnitCost)} g P / {meal.totalCost.currency}</span>}
+          {n.fiber >= 1 && <span>{Math.round(n.fiber)} g fiber</span>}
+        </div>
+      )}
 
       {open && (
         <ul className="mx-4 mt-3 divide-y divide-gray-100 rounded-lg bg-gray-50 text-sm">

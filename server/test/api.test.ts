@@ -225,3 +225,23 @@ describe('DELETE /api/foods/:id', () => {
     expect((await a.call('DELETE', '/api/foods/4001', undefined, { headers: { Origin: 'https://evil.example' } })).status).toBe(403);
   });
 });
+
+describe('household shared meals', () => {
+  it('lets household members see shared meals without overwriting or deleting them', async () => {
+    const { a, b } = await twoUsers();
+    await a.call('PUT', '/api/meals/shared-1', { ...meal('shared-1', 'Tofu Scramble'), shared: true });
+    await a.call('PUT', '/api/meals/priv-1', { ...meal('priv-1', 'Secret Snack'), shared: false });
+
+    const aMeals = (await a.call('GET', '/api/meals')).data;
+    expect(aMeals.map((m: any) => [m.id, m.isOwner]).sort()).toEqual([['priv-1', true], ['shared-1', true]]);
+
+    const bMeals = (await b.call('GET', '/api/meals')).data;
+    expect(bMeals.map((m: any) => [m.id, m.shared, m.isOwner])).toEqual([['shared-1', true, false]]);
+
+    // Household member cannot overwrite or delete the owner's shared meal.
+    await b.call('PUT', '/api/meals/shared-1', { ...meal('shared-1', 'Hijacked'), shared: true });
+    await b.call('DELETE', '/api/meals/shared-1');
+    const after = (await a.call('GET', '/api/meals')).data.find((m: any) => m.id === 'shared-1');
+    expect(after.name).toBe('Tofu Scramble');
+  });
+});

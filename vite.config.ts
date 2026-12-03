@@ -19,7 +19,7 @@ const commit = (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.CF_PAGES_COMMIT
 export default defineConfig({
   root: clientRoot,
   define: { __APP_VERSION__: JSON.stringify(`v${label} · ${commit}`) },
-  base: '/',
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [react()],
   resolve: {
     alias: { '@': path.resolve(clientRoot, 'src') },
@@ -29,7 +29,7 @@ export default defineConfig({
     proxy: { '/api': 'http://127.0.0.1:8788' },
   },
   build: {
-    outDir: path.resolve(root, 'dist'),
+    outDir: path.resolve(root, process.env.VITE_OUT_DIR || 'dist'),
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
   },

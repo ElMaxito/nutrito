@@ -8,6 +8,7 @@ node_modules
 
 # Production
 /dist
+/dist-showcase
 /build
 
 # Misc
@@ -37,6 +38,7 @@ yarn-error.log*
 .wrangler
 .dev.vars
 wrangler.local.jsonc
+wrangler.*.local.jsonc
 
 # e2e screenshots
 scripts/e2e/shots

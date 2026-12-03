@@ -1,3 +1,6 @@
+import { getRuntimeMode } from './runtimeMode';
+import { localFetchApi } from './localApi';
+
 /** Errors from the API. `code` distinguishes e.g. an expired session. */
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -5,8 +8,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Call the API (Cloudflare Worker + D1) over HTTP. */
+/** Call the API (Cloudflare Worker + D1, or the local-first / demo browser engine). */
 export async function fetchApi<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  const mode = getRuntimeMode();
+  if (mode === 'local' || mode === 'demo') {
+    return localFetchApi<T>(mode, method, path, body);
+  }
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {

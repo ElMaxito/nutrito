@@ -74,14 +74,14 @@ export function useDiaryActions() {
       },
 
       /** Save the current entries of a meal as a reusable meal. */
-      saveAsMeal(name: string, entries: Entry[]) {
+      saveAsMeal(name: string, entries: Entry[], shared = true) {
         const catalog = new Map((peekLive<FoodItem[]>(foodsLiveKey) ?? []).map((f) => [f.barcode, f]));
         const foods = entries.map(({ item }) => ({
           food: foodFromLogItem(item, catalog.get(item.foodId)),
           quantity: item.servingSize,
         }));
-        saveMeal(uid, { name, foods }).catch((e) => reportError(e, 'Could not save meal'));
-        toast.success(`Saved "${name}" to your meals`);
+        saveMeal(uid, { name, foods, shared }).catch((e) => reportError(e, 'Could not save meal'));
+        toast.success(`Saved "${name}" to ${shared ? 'household meals' : 'your meals'}`);
       },
     };
   }, [uid]);

@@ -1,4 +1,4 @@
-import { Redirect, Route, Switch, useLocation } from 'wouter';
+import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -10,8 +10,18 @@ import MealsPage from '@/pages/meals';
 import ItemsPage from '@/pages/items';
 import ImportPage from '@/pages/import';
 import LoginPage from '@/pages/login';
+import ShowcasePage from '@/pages/showcase';
 
 // All pages are part of the main bundle: switching tabs never downloads code.
+
+const routerBase = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+const showcaseIsHome = import.meta.env.VITE_SHOWCASE_LANDING === 'true';
+
+function hasExplicitModeParam() {
+  if (typeof window === 'undefined') return false;
+  const p = new URLSearchParams(window.location.search);
+  return p.has('mode') || p.get('demo') === '1';
+}
 
 function AuthedApp() {
   const [location] = useLocation();
@@ -34,7 +44,15 @@ function AuthedApp() {
 }
 
 function Gate() {
+  const [location] = useLocation();
   const { user, loading } = useAuth();
+
+  // Showcase landing page: always available at /showcase, and at / when built
+  // for maxito.net/nutrito (unless opened inside the demo iframe or local app).
+  if (location === '/showcase' || (showcaseIsHome && (location === '/' || location === '') && !hasExplicitModeParam())) {
+    return <ShowcasePage />;
+  }
+
   if (loading) return <Spinner className="fixed inset-0" />;
   if (!user) return <LoginPage />;
   return <AuthedApp />;
@@ -42,11 +60,13 @@ function Gate() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ErrorBoundary>
-        <Gate />
-      </ErrorBoundary>
-      <Toaster position="top-center" richColors closeButton={false} visibleToasts={3} offset={72} />
-    </AuthProvider>
+    <Router base={routerBase}>
+      <AuthProvider>
+        <ErrorBoundary>
+          <Gate />
+        </ErrorBoundary>
+        <Toaster position="top-center" richColors closeButton={false} visibleToasts={3} offset={72} />
+      </AuthProvider>
+    </Router>
   );
 }

@@ -347,10 +347,14 @@ route('GET', '/foods/:id/prices', async ({ env, params }) => {
 // ---------------------------------------------------------------- meals (presets)
 
 route('GET', '/meals', async ({ env, user }) => {
-  const { results } = await env.DB.prepare(`SELECT id, data, updated_at FROM meals WHERE user_id = ? ORDER BY updated_at DESC`)
+  const { results } = await env.DB.prepare(
+    `SELECT id, user_id, data, updated_at FROM meals
+     WHERE user_id = ? OR json_extract(data, '$.shared') = 1
+     ORDER BY updated_at DESC`,
+  )
     .bind(user.id)
-    .all<{ id: string; data: string; updated_at: number }>();
-  return results.map((r) => ({ ...parse<object>(r), id: r.id, lastUpdated: r.updated_at }));
+    .all<{ id: string; user_id: string; data: string; updated_at: number }>();
+  return results.map((r) => ({ ...parse<object>(r), id: r.id, lastUpdated: r.updated_at, isOwner: r.user_id === user.id }));
 });
 
 route('PUT', '/meals/:id', async ({ req, env, user, params }) => {

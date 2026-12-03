@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ApiError, fetchApi } from './api';
 import { resetLive } from './liveStore';
+import { getRuntimeMode, isOfflineEngineMode, persistLocalMode } from './runtimeMode';
 
-export type AuthMode = 'access' | 'builtin' | 'disabled';
+export type AuthMode = 'access' | 'builtin' | 'disabled' | 'local' | 'demo';
 
 export interface User {
   id: string;
@@ -62,6 +63,20 @@ function remember(user: User | null) {
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>(() => {
+    const mode = getRuntimeMode();
+    if (isOfflineEngineMode(mode)) {
+      return {
+        user: {
+          id: mode,
+          email: mode === 'demo' ? 'Interactive Demo' : 'Stored on this device',
+          authMode: mode,
+          role: 'owner',
+        },
+        loading: false,
+        error: null,
+        authStatus: null,
+      };
+    }
     const user = cachedUser();
     return { user, loading: !user, error: null, authStatus: null };
   });
@@ -78,6 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const mode = getRuntimeMode();
+    if (isOfflineEngineMode(mode)) return;
     let cancelled = false;
 
     fetchApi<User>('GET', '/me')
@@ -120,9 +137,16 @@ export function useUid(): string {
 }
 
 export async function signOut() {
-  const mode = cachedUser()?.authMode;
-  if (mode === 'builtin') await fetchApi('POST', '/auth/logout').catch(() => undefined); // clears the cookie
+  const mode = getRuntimeMode();
+  if (mode === 'local') {
+    persistLocalMode(false);
+    resetLive();
+    window.location.assign('/?mode=remote');
+    return;
+  }
+  const cachedMode = cachedUser()?.authMode;
+  if (cachedMode === 'builtin') await fetchApi('POST', '/auth/logout').catch(() => undefined); // clears the cookie
   remember(null);
   resetLive();
-  window.location.assign(mode === 'access' ? '/cdn-cgi/access/logout' : '/');
+  window.location.assign(cachedMode === 'access' ? '/cdn-cgi/access/logout' : '/');
 }

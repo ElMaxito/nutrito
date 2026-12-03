@@ -77,6 +77,9 @@ export default function ItemsPage() {
         <div className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-md">
           {shown.map((food) => {
             const priced = food.price.amount > 0 && food.totalWeight > 0;
+            const pDensity = food.nutritionalInfo.calories > 0
+              ? (food.nutritionalInfo.protein / food.nutritionalInfo.calories) * 100
+              : 0;
             return (
               <button
                 key={food.barcode}
@@ -87,7 +90,12 @@ export default function ItemsPage() {
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{food.name}</span>
                   <span className="block truncate text-sm text-muted-foreground">
-                    {[food.brand, food.totalWeight > 0 && `${food.totalWeight} g`].filter(Boolean).join(' · ')}
+                    {[
+                      food.brand,
+                      food.totalWeight > 0 && `${food.totalWeight} g`,
+                      food.nutritionalInfo.protein > 0 && `${Math.round(food.nutritionalInfo.protein)}g P`,
+                      pDensity >= 7 && `${pDensity.toFixed(1)}g/100kcal`,
+                    ].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <span className="whitespace-nowrap text-right text-sm tabular-nums">

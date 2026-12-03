@@ -26,6 +26,8 @@ interface MealDoc {
   prepTimeMinutes?: number;
   foods: MealFood[];
   lastUpdated: number;
+  shared?: boolean;
+  isOwner?: boolean;
 }
 
 function toMeal(d: MealDoc): Meal {
@@ -40,6 +42,8 @@ function toMeal(d: MealDoc): Meal {
     totalNutrition: nutrition,
     totalCost: { amount: cost, currency: foods[0]?.food.price.currency ?? getDefaultCurrency() },
     lastUpdated: num(d.lastUpdated),
+    shared: Boolean(d.shared),
+    isOwner: d.isOwner ?? true,
   };
 }
 
@@ -51,6 +55,7 @@ interface MealInput {
   description?: string;
   prepTimeMinutes?: number;
   foods: MealFood[];
+  shared?: boolean;
 }
 
 export function saveMeal(uid: string, input: MealInput, id = newId()) {
@@ -61,6 +66,8 @@ export function saveMeal(uid: string, input: MealInput, id = newId()) {
     prepTimeMinutes: num(input.prepTimeMinutes),
     foods: input.foods,
     lastUpdated: Date.now(),
+    shared: Boolean(input.shared),
+    isOwner: true,
   };
   const key = mealsLiveKey(uid);
   return mutate(

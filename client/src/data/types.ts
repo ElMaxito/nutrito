@@ -110,6 +110,9 @@ export interface Meal {
   totalNutrition: NutritionalInfo;
   totalCost: { amount: number; currency: string };
   lastUpdated: number;
+  /** Visible to everyone in the household (owner still controls edits/deletes). */
+  shared?: boolean;
+  isOwner?: boolean;
 }
 
 /** A sensible default meal for the current time of day. */

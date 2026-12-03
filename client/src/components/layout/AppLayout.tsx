@@ -1,10 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Download, LogOut, Upload, Users } from 'lucide-react';
+import { Download, HardDrive, LogOut, RotateCcw, Sparkles, Upload, Users } from 'lucide-react';
 import { useLocation } from 'wouter';
-import { get } from '@/lib/api';
+import { toast } from 'sonner';
+import { get, post } from '@/lib/api';
 import { todayKey } from '@/lib/dates';
 import { reportError } from '@/lib/notify';
 import { signOut, useAuth } from '@/lib/auth';
+import { createVeganStarterPack } from '@/lib/demoSeed';
+import { resetDemoDataset } from '@/lib/localApi';
+import { invalidate, resetLive } from '@/lib/liveStore';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -13,6 +17,7 @@ import { BottomNavigation } from './BottomNavigation';
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
+  const { user } = useAuth();
   // Braces matter: an effect must not return scrollTo()'s result – newer
   // browsers return a Promise, which React would then call as cleanup.
   useEffect(() => {
@@ -24,7 +29,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <header className="z-40 flex h-14 flex-none items-center justify-between border-b border-gray-100 bg-white px-4 pt-[env(safe-area-inset-top)] box-content">
         <span className="flex items-baseline gap-2">
           <span className="text-2xl font-bold tracking-tight text-primary">Nutrito</span>
-          <span className="text-xs text-muted-foreground" title="Build version">{__APP_VERSION__}</span>
+          {user?.authMode === 'demo' ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+              Demo · 2g/kg Vegan
+            </span>
+          ) : user?.authMode === 'local' ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+              <HardDrive className="h-3 w-3" /> Local
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground" title="Build version">{__APP_VERSION__}</span>
+          )}
         </span>
         <UserMenu />
       </header>
@@ -46,7 +61,27 @@ function UserMenu() {
   const [, setLocation] = useLocation();
   const [accountOpen, setAccountOpen] = useState(false);
   if (!user) return null;
-  const initial = (user.email || '?').trim().charAt(0).toUpperCase();
+  const initial = user.authMode === 'local' ? 'L' : user.authMode === 'demo' ? 'D' : (user.email || '?').trim().charAt(0).toUpperCase();
+  const modeLabel: Record<typeof user.authMode, string> = {
+    access: 'Signed in via Cloudflare Access',
+    builtin: user.role === 'owner' ? 'Owner' : 'Member',
+    disabled: 'Private single-user mode',
+    local: 'Saved on this device (IndexedDB)',
+    demo: 'Interactive sandbox (resets on reload)',
+  };
+
+  const loadStarterPack = async () => {
+    try {
+      const pack = createVeganStarterPack();
+      await post('/import', { foods: pack.foods, meals: pack.meals });
+      resetLive();
+      invalidate(() => true);
+      toast.success(`Loaded ${pack.foods.length} plant staples & ${pack.meals.length} high-protein meals`);
+    } catch (e) {
+      reportError(e, 'Could not load starter pack');
+    }
+  };
+
   return (
     <>
     <DropdownMenu>
@@ -58,17 +93,32 @@ function UserMenu() {
           {initial}
         </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="font-normal">
           <div className="truncate text-sm font-medium">{user.email}</div>
-          <div className="truncate text-xs text-muted-foreground">
-            {{ access: 'Signed in via Cloudflare Access', builtin: user.role === 'owner' ? 'Owner' : 'Member', disabled: 'Private single-user mode' }[user.authMode]}
-          </div>
+          <div className="truncate text-xs text-muted-foreground">{modeLabel[user.authMode]}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {user.authMode === 'builtin' && (
           <DropdownMenuItem onSelect={() => setAccountOpen(true)}>
             <Users className="mr-2 h-4 w-4" /> Household &amp; Account
+          </DropdownMenuItem>
+        )}
+        {user.authMode === 'demo' && (
+          <DropdownMenuItem
+            onClick={() => {
+              resetDemoDataset();
+              resetLive();
+              invalidate(() => true);
+              toast.success('Demo data reset');
+            }}
+          >
+            <RotateCcw className="mr-2 h-4 w-4" /> Reset demo data
+          </DropdownMenuItem>
+        )}
+        {user.authMode !== 'demo' && (
+          <DropdownMenuItem onClick={loadStarterPack}>
+            <Sparkles className="mr-2 h-4 w-4" /> Load vegan 2g/kg starter pack
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onClick={() => setLocation('/import')}>
@@ -77,7 +127,7 @@ function UserMenu() {
         <DropdownMenuItem onClick={exportData}>
           <Download className="mr-2 h-4 w-4" /> Export my data
         </DropdownMenuItem>
-        {user.authMode !== 'disabled' && (
+        {(user.authMode === 'access' || user.authMode === 'builtin') && (
           <DropdownMenuItem onClick={signOut}>
           <LogOut className="mr-2 h-4 w-4" /> Sign out
           </DropdownMenuItem>

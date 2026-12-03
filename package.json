@@ -10,6 +10,7 @@
     "dev": "vite",
     "dev:api": "npm run build && wrangler dev --var AUTH_DISABLED:true --port 8788",
     "build": "vite build",
+    "build:showcase": "VITE_BASE_PATH=/nutrito/ VITE_DEFAULT_MODE=local VITE_SHOWCASE_LANDING=true VITE_OUT_DIR=dist-showcase vite build",
     "preview": "wrangler dev --var AUTH_DISABLED:true --port 8788",
     "deploy": "npm run build && wrangler deploy",
     "check": "tsc && tsc -p server && tsc -p server/test",

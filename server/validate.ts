@@ -86,6 +86,7 @@ export function meal(v: any) {
     description: str(v?.description, 2000),
     prepTimeMinutes: num(v?.prepTimeMinutes),
     foods: arr<any>(v?.foods, 200).map((f) => ({ food: food(f?.food), quantity: num(f?.quantity) })),
+    ...(v?.shared ? { shared: true } : {}),
   };
 }
 

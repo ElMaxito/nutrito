@@ -10,17 +10,21 @@ export function SaveMealDialog({
   open: boolean;
   defaultName: string;
   itemCount: number;
-  onSave: (name: string) => void;
+  onSave: (name: string, shared: boolean) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(defaultName);
+  const [shared, setShared] = useState(true);
   useEffect(() => {
-    if (open) setName(defaultName);
+    if (open) {
+      setName(defaultName);
+      setShared(true);
+    }
   }, [open, defaultName]);
   const valid = name.trim().length > 0 && name.trim().length <= 60;
   const save = () => {
     if (!valid) return;
-    onSave(name.trim());
+    onSave(name.trim(), shared);
     onClose();
   };
 
@@ -44,6 +48,15 @@ export function SaveMealDialog({
           autoFocus
           className="h-11 text-base"
         />
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 select-none">
+          <input
+            type="checkbox"
+            checked={shared}
+            onChange={(e) => setShared(e.target.checked)}
+            className="h-4 w-4 rounded border-gray-300 accent-primary"
+          />
+          <span>Share with household</span>
+        </label>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={!valid}>Save meal</Button>
