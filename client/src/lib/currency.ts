@@ -27,3 +27,21 @@ export function rememberCurrency(code: string) {
     /* storage unavailable */
   }
 }
+
+const SYMBOLS: Record<string, string> = {
+  EUR: '€',
+  USD: '$',
+  GBP: '£',
+  JPY: '¥',
+};
+
+/** Compact display symbol (`EUR` → `€`, `USD` → `$`, others stay 3-letter). */
+export function currencySymbol(code: string): string {
+  const c = clean(code) || 'EUR';
+  return SYMBOLS[c] ?? c;
+}
+
+/** Compact price label (e.g. `3.76 €`). */
+export function formatPrice(amount: number, currency: string): string {
+  return `${amount.toFixed(2)} ${currencySymbol(currency)}`;
+}

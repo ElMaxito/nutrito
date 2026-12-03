@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button';
 import { MEAL_LABELS, type MealType } from '@/data/types';
 import type { MealEntry, MealView } from '@/hooks/data';
 import { useLocalState } from '@/lib/useLocalState';
+import { formatPrice } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import { FoodRow } from './FoodRow';
-import { MACRO_COLORS } from './MacroPills';
+import { MACRO_COLORS, NeutralPill } from './MacroPills';
 
 interface Props {
   day: string;
@@ -40,11 +41,14 @@ export const MealSection = memo(function MealSection({ day, meal, onAdd, onEdit,
           <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center text-muted-foreground">
             {collapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
           </span>
-          <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-3">
+          <span className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2.5">
             <span className="text-xl font-semibold leading-tight text-gray-900">{MEAL_LABELS[meal.mealType]}</span>
             {hasItems && (
-              <span className="text-sm text-muted-foreground tabular-nums">
-                {Math.round(n.calories)} kcal <span className="mx-1">•</span> {meal.cost.toFixed(2)} {meal.currency}
+              <span className="mt-1 flex flex-nowrap items-center gap-1 sm:mt-0">
+                <span className="whitespace-nowrap rounded border border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[13px] font-medium leading-5 text-gray-700 tabular-nums">
+                  {Math.round(n.calories)} kcal
+                </span>
+                <NeutralPill className="leading-5">{formatPrice(meal.cost, meal.currency)}</NeutralPill>
               </span>
             )}
           </span>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarPlus, ChevronDown, Copy, MoreVertical, Pencil, Plus, Search, Trash2, Users, UtensilsCrossed } from 'lucide-react';
+import { CalendarPlus, ChevronDown, Copy, Lock, MoreVertical, Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -17,6 +17,7 @@ import { useMeals } from '@/hooks/data';
 import { useDiaryActions } from '@/hooks/useDiaryActions';
 import { useSelectedDay } from '@/hooks/useSelectedDay';
 import { useUid } from '@/lib/auth';
+import { currencySymbol, formatPrice } from '@/lib/currency';
 import { formatDayShort, relativeDayLabel } from '@/lib/dates';
 import { background } from '@/lib/notify';
 import { nutritionFor } from '@/lib/nutrition';
@@ -109,19 +110,20 @@ function MealCard({
 }) {
   const [open, setOpen] = useState(false);
   const n = meal.totalNutrition;
-  const proteinDensity = n.calories > 0 ? (n.protein / n.calories) * 100 : 0;
-  const proteinPerUnitCost = meal.totalCost.amount > 0 ? n.protein / meal.totalCost.amount : 0;
+  const macroKcal = n.protein * 4 + n.carbs * 4 + n.fat * 9;
+  const proteinPct = macroKcal > 0 ? Math.round(((n.protein * 4) / macroKcal) * 100) : 0;
+  const proteinPerCost = meal.totalCost.amount > 0 ? Math.round(n.protein / meal.totalCost.amount) : 0;
   const canEdit = meal.isOwner !== false;
 
   return (
-    <div className="rounded-xl border border-gray-100 bg-white shadow-md">
-      <div className="flex items-start gap-2 p-4 pb-2">
+    <div className="rounded-xl border border-gray-100 bg-white px-4 pb-3 pt-3.5 shadow-md">
+      <div className="mb-1.5 flex items-start gap-2">
         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-lg font-semibold leading-snug">{meal.name}</h3>
-            {meal.shared && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                <Users className="h-3 w-3" /> Shared
+            <h3 className="text-[17px] font-semibold leading-snug text-gray-900">{meal.name}</h3>
+            {!meal.shared && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#f1f3f2] px-2 py-0.5 text-[11px] font-medium text-[#44504a]">
+                <Lock className="h-2.5 w-2.5" /> Only me
               </span>
             )}
           </div>
@@ -129,7 +131,7 @@ function MealCard({
         </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="More actions">
+            <Button variant="ghost" size="icon" className="-mr-2 h-8 w-9" aria-label="More actions">
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -145,36 +147,40 @@ function MealCard({
         </DropdownMenu>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-4">
-        <MacroPills calories={n.calories} protein={n.protein} carbs={n.carbs} fat={n.fat} size="sm" />
-        <span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-          {meal.totalCost.amount.toFixed(2)} {meal.totalCost.currency}
+      <div className="flex items-center justify-between gap-2">
+        <MacroPills calories={n.calories} protein={n.protein} carbs={n.carbs} fat={n.fat} fiber={n.fiber} size="sm" />
+        <span className="whitespace-nowrap text-sm font-medium text-gray-700 tabular-nums">
+          {formatPrice(meal.totalCost.amount, meal.totalCost.currency)}
         </span>
       </div>
 
-      {(proteinDensity > 0 || n.fiber > 0) && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 text-xs text-muted-foreground tabular-nums">
-          {proteinDensity > 0 && <span>{proteinDensity.toFixed(1)} g P / 100 kcal</span>}
-          {proteinPerUnitCost > 0 && <span>{Math.round(proteinPerUnitCost)} g P / {meal.totalCost.currency}</span>}
-          {n.fiber >= 1 && <span>{Math.round(n.fiber)} g fiber</span>}
-        </div>
-      )}
-
       {open && (
-        <ul className="mx-4 mt-3 divide-y divide-gray-100 rounded-lg bg-gray-50 text-sm">
+        <ul className="mt-2.5 divide-y divide-gray-200/70 rounded-lg bg-[#f7f9f8] px-3 text-[13px]">
           {meal.foods.map(({ food, quantity }, i) => (
-            <li key={i} className="flex justify-between gap-2 px-3 py-2">
+            <li key={i} className="flex justify-between gap-2 py-2">
               <span className="truncate">{food.name}</span>
               <span className="whitespace-nowrap text-muted-foreground tabular-nums">
                 {round(quantity, 1)} {food.servingUnit} · {Math.round(nutritionFor(food, quantity).calories)} kcal
               </span>
             </li>
           ))}
+          {proteinPerCost > 0 && (
+            <li className="flex justify-between gap-2 py-2 text-emerald-800">
+              <span>Protein per {currencySymbol(meal.totalCost.currency)}</span>
+              <span className="font-semibold tabular-nums">{proteinPerCost} g</span>
+            </li>
+          )}
+          {proteinPct > 0 && (
+            <li className="flex justify-between gap-2 py-2 text-emerald-800">
+              <span>Kcal from protein</span>
+              <span className="font-semibold tabular-nums">{proteinPct}%</span>
+            </li>
+          )}
         </ul>
       )}
 
-      <div className="flex items-center gap-2 p-4 pt-3">
-        <button type="button" onClick={() => setOpen(!open)} className="flex items-center gap-1 text-sm text-muted-foreground">
+      <div className="mt-2.5 flex items-center gap-2">
+        <button type="button" onClick={() => setOpen(!open)} className="flex min-h-9 items-center gap-1 text-sm text-muted-foreground">
           {meal.foods.length} item{meal.foods.length === 1 ? '' : 's'}
           <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
         </button>
