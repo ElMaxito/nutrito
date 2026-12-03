@@ -9,7 +9,7 @@ import ProgressPage from '@/pages/progress';
 import MealsPage from '@/pages/meals';
 import ItemsPage from '@/pages/items';
 import ImportPage from '@/pages/import';
-import AuthProblemPage from '@/pages/login';
+import LoginPage from '@/pages/login';
 
 // All pages are part of the main bundle: switching tabs never downloads code.
 
@@ -34,9 +34,9 @@ function AuthedApp() {
 }
 
 function Gate() {
-  const { user, loading, error } = useAuth();
+  const { user, loading } = useAuth();
   if (loading) return <Spinner className="fixed inset-0" />;
-  if (!user) return <AuthProblemPage error={error} />;
+  if (!user) return <LoginPage />;
   return <AuthedApp />;
 }
 

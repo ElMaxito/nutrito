@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { Download, LogOut, Upload } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Download, LogOut, Upload, Users } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { get } from '@/lib/api';
 import { reportError } from '@/lib/notify';
@@ -7,6 +7,7 @@ import { signOut, useAuth } from '@/lib/auth';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { AccountDialog } from '@/components/AccountDialog';
 import { BottomNavigation } from './BottomNavigation';
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -42,9 +43,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
 function UserMenu() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  const [accountOpen, setAccountOpen] = useState(false);
   if (!user) return null;
   const initial = (user.email || '?').trim().charAt(0).toUpperCase();
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -58,10 +61,15 @@ function UserMenu() {
         <DropdownMenuLabel className="font-normal">
           <div className="truncate text-sm font-medium">{user.email}</div>
           <div className="truncate text-xs text-muted-foreground">
-            {user.authMode === 'access' ? 'Signed in via Cloudflare Access' : 'Private single-user mode'}
+            {{ access: 'Signed in via Cloudflare Access', builtin: user.role === 'owner' ? 'Owner' : 'Member', disabled: 'Private single-user mode' }[user.authMode]}
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {user.authMode === 'builtin' && (
+          <DropdownMenuItem onSelect={() => setAccountOpen(true)}>
+            <Users className="mr-2 h-4 w-4" /> Household &amp; Account
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => setLocation('/import')}>
           <Upload className="mr-2 h-4 w-4" /> Import backup
         </DropdownMenuItem>
@@ -75,6 +83,8 @@ function UserMenu() {
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {user.authMode === 'builtin' && <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />}
+    </>
   );
 }
 

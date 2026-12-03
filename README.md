@@ -6,8 +6,9 @@ A fast, mobile-first food diary: calories, macros, fiber – and what your food
 costs. Log from your own product catalog, by barcode, or from Open Food Facts;
 save meals you eat often; see trends, goals and weight over time.
 
-Runs entirely on Cloudflare's free tier (one Worker with Static Assets + D1), protected by
-Cloudflare Access. See **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+Runs entirely on Cloudflare's free tier (one Worker with Static Assets + D1). Sign in with the
+built-in email + password accounts (first visitor becomes the owner, invite links for the
+household, API tokens for scripts) or put it behind Cloudflare Access. See **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ## Features
 
