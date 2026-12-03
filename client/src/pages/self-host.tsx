@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
-  ArrowLeft, Check, Copy, ExternalLink, FileText, Github, Globe, HeartHandshake, KeyRound, ShieldCheck,
+  ArrowLeft, Check, Copy, ExternalLink, FileText, Github, Globe, HeartHandshake, KeyRound, Mail, ShieldCheck,
   Sparkles, Wallet,
 } from 'lucide-react';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import {
-  CloudflareMark, DEPLOY_DOC_URL, DEPLOY_URL, REPO_URL, SHOWCASE_PATH, ShowcaseFooter, ShowcaseHeader,
+  CloudflareMark, CONTACT_EMAIL, DEPLOY_DOC_URL, DEPLOY_URL, REPO_URL, SHOWCASE_PATH, ShowcaseFooter, ShowcaseHeader,
 } from './showcaseChrome';
 import './showcase.css';
 
@@ -230,7 +230,17 @@ export default function SelfHostPage() {
         {/* Back to the landing page */}
         <section className="sc-privacy sc-guide-end">
           <div className="sc-container sc-guide-end__row">
-            <h2>{t('sc.opt2Title')}</h2>
+            <div className="sc-guide-end__text">
+              <h2>{t('sc.opt2Title')}</h2>
+              <p className="sc-guide-end__help">
+                <Mail aria-hidden="true" />
+                <span>
+                  {t('sh.helpBefore')}
+                  <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+                  {t('sh.helpAfter')}
+                </span>
+              </p>
+            </div>
             <div className="sc-hero__actions">
               <a href={DEPLOY_URL} target="_blank" rel="noreferrer" className="sc-btn sc-btn--secondary sc-btn--cf">
                 <CloudflareMark />

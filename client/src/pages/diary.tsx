@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { DailySummary } from '@/components/diary/DailySummary';
 import { DateNavigation } from '@/components/diary/DateNavigation';
 import { EntryEditor } from '@/components/diary/EntryEditor';
+import { isOnboarded, MacroOnboarding } from '@/components/diary/MacroOnboarding';
 import { MealSection } from '@/components/diary/MealSection';
 import { SaveMealDialog } from '@/components/diary/SaveMealDialog';
 import { FoodPicker } from '@/components/food/FoodPicker';
@@ -29,7 +30,7 @@ export default function DiaryPage() {
   const day = useSelectedDay();
   const { view, ready } = useDay(day);
   const { foods, ready: foodsReady } = useFoods();
-  const { effective: goals } = useGoal();
+  const { effective: goals, isDefault: goalIsDefault, ready: goalReady } = useGoal();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const actions = useDiaryActions();
@@ -39,6 +40,15 @@ export default function DiaryPage() {
   const [saving, setSaving] = useState<MealType | null>(null);
   const [previous, setPrevious] = useState<MealType | null>(null);
   const [loadingStarter, setLoadingStarter] = useState(false);
+  const [onboardDismissed, setOnboardDismissed] = useState(() => (user ? isOnboarded(user.id) : true));
+
+  const showOnboarding =
+    goalReady &&
+    goalIsDefault &&
+    !onboardDismissed &&
+    user?.authMode !== 'demo' &&
+    ready &&
+    view.nutrition.calories === 0;
 
   const swipe = useSwipe((dir) => setSelectedDay(addDays(day, dir === 'left' ? 1 : -1)));
 
@@ -67,6 +77,10 @@ export default function DiaryPage() {
       setLoadingStarter(false);
     }
   };
+
+  if (showOnboarding) {
+    return <MacroOnboarding onDone={() => setOnboardDismissed(true)} />;
+  }
 
   return (
     <div {...swipe} className="min-h-full">

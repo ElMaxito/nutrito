@@ -59,8 +59,11 @@ await page.getByLabel('Confirm password').fill(OWNER.password);
 await page.getByRole('button', { name: 'Create account' }).click();
 await page.waitForURL('**/diary');
 await userMenu(page).waitFor();
+await page.getByRole('heading', { name: 'Set your daily macros' }).waitFor();
+await page.getByRole('button', { name: 'Save goals & start' }).click();
+await page.getByText('Goals saved').waitFor();
 assert.equal((await fetch(`${BASE}/api/auth/status`).then((r) => r.json())).hasUsers, true);
-step('first visitor became the owner and landed on /diary');
+step('first visitor became the owner, set daily macros and landed on /diary');
 
 // Verify CSP and security headers are actually served on the app shell.
 const rootRes = await fetch(`${BASE}/`);

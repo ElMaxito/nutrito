@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'wouter';
 import {
   ArrowRight, BarChart2, BookOpen, CalendarDays, Check, Cloud, ExternalLink, Github, HardDrive,
@@ -23,6 +23,142 @@ const FACTS: ReadonlyArray<{ title: TranslationKey; sub: TranslationKey; icon: t
   { title: 'sc.feat3Title', sub: 'sc.feat3Sub', icon: ShieldCheck },
 ];
 
+/**
+ * The Nutrito twin-leaf heart, drawn without the wordmark: a backdrop for the hero, never a logo.
+ * Colours come from the stylesheet tokens (.sc-leaf__*).
+ */
+function LeafHeart() {
+  return (
+    <svg className="sc-hero__leaves" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="sc-leaf-back" x1="0.15" y1="0.05" x2="0.75" y2="1">
+          <stop offset="0" className="sc-leaf__stop-mid" />
+          <stop offset="1" className="sc-leaf__stop-deep" />
+        </linearGradient>
+        <linearGradient id="sc-leaf-front" x1="0.2" y1="0.1" x2="0.85" y2="0.95">
+          <stop offset="0" className="sc-leaf__stop-light" />
+          <stop offset="0.55" className="sc-leaf__stop-mid" />
+          <stop offset="1" className="sc-leaf__stop-deep" />
+        </linearGradient>
+        <linearGradient id="sc-leaf-shade" x1="0.3" y1="0" x2="0.7" y2="1">
+          <stop offset="0" className="sc-leaf__stop-deep" />
+          <stop offset="1" className="sc-leaf__stop-dark" />
+        </linearGradient>
+      </defs>
+      {/* back leaf: the rounded left lobe */}
+      <path
+        fill="url(#sc-leaf-back)"
+        d="M248 470C140 410 18 310 22 190C26 95 95 58 150 70C196 80 226 102 238 132C262 214 268 370 248 470Z"
+      />
+      <g className="sc-leaf__veins">
+        <path d="M248 466C205 380 150 250 128 82" />
+        <path d="M222 412Q160 392 108 362M194 342Q130 322 70 292M170 272Q110 246 52 220M151 204Q102 172 58 142M137 140Q106 108 82 88" />
+      </g>
+      {/* front leaf: the long pointed right leaf, its right half in shade */}
+      <path
+        fill="url(#sc-leaf-front)"
+        d="M258 474C205 410 178 300 212 205C250 110 350 58 458 34C492 125 498 262 440 345C390 418 318 455 258 474Z"
+      />
+      <path
+        fill="url(#sc-leaf-shade)"
+        className="sc-leaf__shade"
+        d="M258 474C300 360 365 190 458 34C492 125 498 262 440 345C390 418 318 455 258 474Z"
+      />
+      <g className="sc-leaf__veins">
+        <path d="M260 470C300 360 365 190 454 40" />
+        <path d="M290 386Q255 346 216 322M318 316Q280 266 234 236M348 246Q310 192 272 162M380 176Q352 128 322 102M412 110Q396 82 382 64" />
+        <path d="M300 360Q350 370 386 388M330 286Q390 290 444 310M360 216Q420 216 474 230M392 148Q440 145 482 150M425 86Q455 82 476 90" />
+      </g>
+    </svg>
+  );
+}
+
+/** Feeds the page's scroll offset (px, capped) to --sc-scroll on the hero; the stylesheet turns it into a slow drift. */
+function useHeroParallax(ref: RefObject<HTMLElement>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window.matchMedia !== 'function') return undefined;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let last = -1;
+    const write = () => {
+      frame = 0;
+      const y = Math.round(Math.min(Math.max(window.scrollY, 0), 1400));
+      if (y !== last) {
+        last = y;
+        el.style.setProperty('--sc-scroll', String(y));
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(write);
+    };
+    const attach = () => {
+      if (reduce.matches) {
+        window.removeEventListener('scroll', onScroll);
+        el.style.removeProperty('--sc-scroll');
+        last = -1;
+      } else {
+        window.addEventListener('scroll', onScroll, { passive: true });
+        write();
+      }
+    };
+    attach();
+    reduce.addEventListener?.('change', attach);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      reduce.removeEventListener?.('change', attach);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [ref]);
+}
+
+type HeroScene = typeof import('./ShowcaseHeroScene').default;
+
+/**
+ * The animated hero (Three.js) as a separate chunk: fetched once the page has loaded and is idle,
+ * never under prefers-reduced-motion. Until it is ready (or if it can't run) the SVG backdrop stays.
+ */
+function useHeroScene(): HeroScene | null {
+  const [scene, setScene] = useState<HeroScene | null>(null);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let cancelled = false;
+    let idle = 0;
+    const load = () => {
+      import('./ShowcaseHeroScene')
+        .then((m) => {
+          if (!cancelled && !reduce.matches) setScene(() => m.default);
+        })
+        .catch(() => {
+          // offline or a stale deploy: the static backdrop is a fine fallback
+        });
+    };
+    const schedule = () => {
+      if (reduce.matches) {
+        setScene(null);
+        return;
+      }
+      const ric = window.requestIdleCallback;
+      idle = ric ? ric(load, { timeout: 1200 }) : window.setTimeout(load, 300);
+    };
+    const onLoad = () => {
+      schedule();
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', onLoad, { once: true });
+    reduce.addEventListener?.('change', schedule);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('load', onLoad);
+      reduce.removeEventListener?.('change', schedule);
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      window.clearTimeout(idle);
+    };
+  }, []);
+  return scene;
+}
+
 export default function ShowcasePage() {
   const { lang, t } = useI18n();
   const base = useBase();
@@ -32,6 +168,13 @@ export default function ShowcasePage() {
   const activePath = DEMO_TABS.find((tab) => tab.id === demoTab)?.path ?? '/diary';
   const iframeSrc = `${base}${activePath}?mode=demo&lang=${lang}&rev=${demoRev}`;
   const openLocal = useOpenLocal();
+  const heroRef = useRef<HTMLElement>(null);
+  useHeroParallax(heroRef);
+  const Scene = useHeroScene();
+  const [sceneReady, setSceneReady] = useState(false);
+  useEffect(() => {
+    if (!Scene) setSceneReady(false);
+  }, [Scene]);
 
   // Coming back from the guide page: start at the top unless a section was linked.
   useEffect(() => {
@@ -55,7 +198,13 @@ export default function ShowcasePage() {
 
       <main>
         {/* Hero: the pitch beside the live app */}
-        <section className="sc-hero">
+        <section className={`sc-hero${sceneReady ? ' sc-hero--scene' : ''}`} ref={heroRef}>
+          <div className="sc-hero__backdrop" aria-hidden="true">
+            <div className="sc-hero__motif">
+              <LeafHeart />
+            </div>
+          </div>
+          {Scene && <Scene heroRef={heroRef} onReady={() => setSceneReady(true)} />}
           <div className="sc-container sc-hero__grid">
             <div className="sc-hero__text">
               <h1 className="sc-h1">

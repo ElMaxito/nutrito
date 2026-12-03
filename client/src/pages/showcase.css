@@ -9,6 +9,7 @@
 /* Hallmark · waive 47b · one device frame, the real Nutrito app live inside its iframe · the running app is the signature */
 /* Hallmark · waive 29 · one soft green bloom behind the device, never behind text · the owner asked for a soft botanical glow around the phone */
 /* Hallmark · answered brand mark · Cloudflare's own two-tone cloud, in its own colours, only where the page names Cloudflare (self-host card, deploy buttons, guide hero) */
+/* Hallmark · answered motif · the owner asked for the Nutrito twin-leaf heart (the real logo, wordless) veiled behind the hero text; masked into the paper, drifts on scroll, static under reduced motion */
 /* Hallmark · dropped sc.badge "Free for life · No ads · Open source (MIT)" · 54 and 63 name it; the facts rail under the hero carries the same three facts */
 
 /* Tokens: page-specific names (--color-*, --font-*, --space-*) that the Nutrito app does not use. */
@@ -39,6 +40,14 @@
   --color-screen: oklch(100% 0 0);
   --color-bloom: oklch(86% 0.1 145 / 0.55);
   --color-bloom-2: oklch(92% 0.09 128 / 0.45);
+  --color-leaf-light: oklch(74% 0.165 134);
+  --color-leaf-mid: oklch(56% 0.15 142);
+  --color-leaf-deep: oklch(43% 0.12 149);
+  --color-leaf-dark: oklch(34% 0.09 154);
+  --color-leaf-vein: oklch(90% 0.09 132);
+  --color-veil: oklch(98.6% 0.006 150 / 0.55);
+  --color-mask: oklch(0% 0 0);
+  --motif-opacity: 0.28;
   --color-shadow: oklch(25% 0.05 155 / 0.22);
   --color-shadow-2: oklch(25% 0.03 155 / 0.08);
   --color-cf-orange: #f38020;
@@ -217,6 +226,67 @@ html:has(.sc), body:has(.sc) { overflow-x: clip; }
 .sc-lede { font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); max-width: 44ch; }
 .sc-hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); padding-top: var(--space-xs); }
 @media (max-width: 40rem) { .sc-hero__actions .sc-btn { width: 100%; } }
+
+/* Backdrop: the twin-leaf heart, veiled and masked into the paper, behind the hero text */
+.sc-hero { isolation: isolate; }
+.sc-hero > .sc-container { position: relative; z-index: 1; }
+.sc-hero__backdrop {
+  position: absolute; inset: 0; z-index: 0; overflow: clip; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-mask) 62%, transparent);
+  mask-image: linear-gradient(to bottom, var(--color-mask) 62%, transparent);
+}
+.sc-hero__backdrop::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 46% 42% at 26% 50%, var(--color-veil), transparent 78%);
+}
+.sc-hero__motif {
+  --sc-scroll: 0;
+  position: absolute;
+  left: -12%;
+  top: -3%;
+  width: min(96%, 560px);
+  aspect-ratio: 1;
+  opacity: var(--motif-opacity);
+  transform-origin: 30% 30%;
+  transform:
+    translate3d(calc(var(--sc-scroll) * -0.04px), calc(var(--sc-scroll) * 0.3px), 0)
+    rotate(calc(-8deg + var(--sc-scroll) * -0.016deg))
+    scale(calc(1 + var(--sc-scroll) * 0.00022));
+  will-change: transform;
+  -webkit-mask-image: radial-gradient(closest-side at 50% 48%, var(--color-mask) 54%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 50% 48%, var(--color-mask) 54%, transparent 100%);
+}
+.sc-hero__leaves { display: block; width: 100%; height: 100%; }
+.sc-leaf__stop-light { stop-color: var(--color-leaf-light); }
+.sc-leaf__stop-mid { stop-color: var(--color-leaf-mid); }
+.sc-leaf__stop-deep { stop-color: var(--color-leaf-deep); }
+.sc-leaf__stop-dark { stop-color: var(--color-leaf-dark); }
+.sc-leaf__shade { opacity: 0.8; }
+.sc-leaf__veins { fill: none; stroke: var(--color-leaf-vein); stroke-width: 2; stroke-linecap: round; opacity: 0.6; }
+.sc-leaf__veins path:first-child { stroke-width: 3.2; opacity: 0.9; }
+@media (min-width: 64rem) {
+  .sc { --motif-opacity: 0.36; }
+  .sc-hero__motif { left: calc(max(0px, (100% - var(--container)) / 2) - 60px); top: -2%; width: clamp(480px, 43vw, 700px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-hero__motif { transform: rotate(-8deg); will-change: auto; }
+}
+
+/* Animated hero (Three.js, lazy): sits over the backdrop, under the text and the phone; cross-fades in */
+.sc-hero__scene {
+  position: absolute; inset: 0; z-index: 0; overflow: clip; pointer-events: none;
+  opacity: 0; transition: opacity 1.6s var(--ease-out);
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-mask) 88%, transparent);
+  mask-image: linear-gradient(to bottom, var(--color-mask) 88%, transparent);
+}
+.sc-hero__scene canvas { display: block; width: 100%; height: 100%; }
+.sc-hero__scene::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 46% 42% at 26% 50%, var(--color-veil), transparent 78%);
+}
+.sc-hero__motif { transition: opacity 1.6s var(--ease-out); }
+.sc-hero--scene .sc-hero__scene { opacity: 1; }
+.sc-hero--scene .sc-hero__motif { opacity: 0; }
 
 /* Device stage */
 .sc-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); min-width: 0; isolation: isolate; }
@@ -460,6 +530,11 @@ html:has(.sc), body:has(.sc) { overflow-x: clip; }
 
 .sc-guide-end__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xl); }
 .sc-guide-end h2 { max-width: 20ch; }
+.sc-guide-end__text { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.sc-guide-end__help { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-sm); align-items: start; max-width: 52ch; color: var(--color-forest-ink-2); }
+.sc-guide-end__help svg { width: 18px; height: 18px; margin-top: var(--space-2xs); color: var(--color-leaf); }
+.sc-guide-end__help a { color: var(--color-forest-ink); font-weight: 600; text-decoration-color: var(--color-leaf); overflow-wrap: anywhere; }
+.sc-guide-end__help a:hover { text-decoration-thickness: 2px; }
 .sc-btn--on-dark { color: var(--color-forest-ink); }
 .sc-btn--on-dark:hover { color: var(--color-forest-ink); background: var(--color-forest-2); }
 .sc-btn--on-dark:active { background: var(--color-forest); }

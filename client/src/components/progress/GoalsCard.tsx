@@ -9,6 +9,7 @@ import { useGoal } from '@/hooks/data';
 import { useUid } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { caloriesFromMacros, num } from '@/lib/nutrition';
+import { macrosFromWeight } from '@/lib/macroPreset';
 import { background } from '@/lib/notify';
 import { toast } from 'sonner';
 
@@ -68,17 +69,16 @@ function GoalEditor({ onClose }: { onClose: () => void }) {
   const applyProteinPreset = (kcalPerKg: number) => {
     const kg = p(bodyWeight);
     if (kg < 30 || kg > 250) return;
-    const protein = Math.round(kg * 2);
-    const totalKcal = Math.round(kg * kcalPerKg);
-    const fat = Math.round(kg * 0.8);
-    const carbs = Math.max(50, Math.round((totalKcal - protein * 4 - fat * 9) / 4));
-    setF((prev) => ({
-      ...prev,
-      protein: String(protein),
-      carbs: String(carbs),
-      fat: String(fat),
-      fiber: String(Math.max(30, Math.round(p(prev.fiber)))),
-    }));
+    setF((prev) => {
+      const next = macrosFromWeight(kg, kcalPerKg, p(prev.fiber));
+      return {
+        ...prev,
+        protein: String(next.protein),
+        carbs: String(next.carbs),
+        fat: String(next.fat),
+        fiber: String(next.fiber),
+      };
+    });
   };
   const field = (key: keyof typeof f, label: string, unit: string) => (
     <label className="block">

@@ -9,6 +9,7 @@ import { persistLocalMode } from '@/lib/runtimeMode';
 export const REPO_URL = 'https://github.com/ElMaxito/nutrito';
 export const DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(REPO_URL)}`;
 export const DEPLOY_DOC_URL = `${REPO_URL}/blob/main/docs/DEPLOY.md`;
+export const CONTACT_EMAIL = 'nutrito@maxito.net';
 
 /** The landing page's in-app path: / on maxito.net/nutrito, /showcase everywhere else. */
 export const SHOWCASE_PATH = import.meta.env.VITE_SHOWCASE_LANDING === 'true' ? '/' : '/showcase';
@@ -130,6 +131,10 @@ export function ShowcaseFooter() {
               Open Food Facts
             </a>{' '}
             (ODbL 1.0).
+          </p>
+          <p>
+            {t('sc.contact')}
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
           </p>
         </div>
       </div>

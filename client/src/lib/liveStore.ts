@@ -217,10 +217,23 @@ export async function mutate<R>(keys: string[], apply: () => void, request: () =
   }
 }
 
-/** Forget everything, e.g. when a different user signs in. */
+/** Forget cached state, e.g. when a different user signs in or after bulk import. */
 export function resetLive() {
-  entries.clear();
   initialCache.clear();
+  entries.forEach((entry, key) => {
+    clearTimeout(entry.saveTimer);
+    clearTimeout(entry.gcTimer);
+    if (entry.listeners.size === 0) {
+      entries.delete(key);
+    } else {
+      // Keep mounted subscribers attached so a follow-up invalidate() reloads
+      // them in place instead of stranding useSyncExternalStore at ready=false.
+      entry.fetchedAt = 0;
+      entry.inflight = undefined;
+      entry.again = false;
+      entry.version++;
+    }
+  });
   try {
     Object.keys(localStorage)
       .filter((k) => k.startsWith('nutrito:cache:'))
