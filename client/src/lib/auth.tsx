@@ -1,21 +1,38 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ApiError, fetchApi } from './api';
 import { resetLive } from './liveStore';
+
+export type AuthMode = 'access' | 'builtin' | 'disabled';
 
 export interface User {
   id: string;
   email: string;
-  /** 'access' = Cloudflare Access, 'disabled' = private single-user setup. */
-  authMode: 'access' | 'disabled';
+  /** 'access' = Cloudflare Access, 'builtin' = email + password, 'disabled' = private single-user setup. */
+  authMode: AuthMode;
+  role?: 'owner' | 'member';
+}
+
+/** What the sign-in page needs to know while nobody is signed in. */
+export interface AuthStatus {
+  mode: AuthMode;
+  /** False on a fresh built-in deployment: the first visitor creates the owner account. */
+  hasUsers: boolean;
+  inviteValid?: boolean;
 }
 
 interface AuthState {
   user: User | null;
   loading: boolean;
   error: ApiError | null;
+  authStatus: AuthStatus | null;
 }
 
-const AuthContext = createContext<AuthState>({ user: null, loading: true, error: null });
+const AuthContext = createContext<AuthState & { onAuthenticated: (user: User) => void }>({
+  user: null, loading: true, error: null, authStatus: null, onAuthenticated: () => undefined,
+});
+
+/** The `?invite=` code of a household invite link. */
+export const inviteFromUrl = () => new URLSearchParams(window.location.search).get('invite');
 const STORAGE_KEY = 'nutrito:me:v2';
 
 function cachedUser(): User | null {
@@ -38,15 +55,27 @@ function remember(user: User | null) {
 }
 
 /**
- * Asks the API who you are (/api/me; identity comes from Cloudflare Access).
- * The last known user is used immediately, so the app starts instantly and
- * keeps working offline; the check runs in the background.
+ * Asks the API who you are (/api/me). The last known user is used immediately,
+ * so the app starts instantly and keeps working offline; the check runs in the
+ * background. When nobody is signed in, /api/auth/status tells the sign-in page
+ * which form to show.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>(() => {
     const user = cachedUser();
-    return { user, loading: !user, error: null };
+    return { user, loading: !user, error: null, authStatus: null };
   });
+
+  /** Called by the sign-in forms once the server has set the session cookie. */
+  const onAuthenticated = useCallback((user: User) => {
+    remember(user);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('invite')) {
+      url.searchParams.delete('invite');
+      window.history.replaceState(null, '', url);
+    }
+    setState({ user, loading: false, error: null, authStatus: null });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,15 +84,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((user) => {
         if (cancelled) return;
         remember(user);
-        setState({ user, loading: false, error: null });
+        setState({ user, loading: false, error: null, authStatus: null });
       })
-      .catch((error: ApiError) => {
+      .catch(async (error: ApiError) => {
         if (cancelled) return;
         // Offline with a known user: keep going with cached data.
         if (error.code === 'offline' && cachedUser()) {
           return setState((s) => ({ ...s, loading: false }));
         }
-        setState({ user: null, loading: false, error });
+        let authStatus: AuthStatus | null = null;
+        if (error.status === 401) {
+          remember(null);
+          resetLive();
+          const invite = inviteFromUrl();
+          authStatus = await fetchApi<AuthStatus>('GET', `/auth/status${invite ? `?invite=${encodeURIComponent(invite)}` : ''}`).catch(() => null);
+        }
+        if (!cancelled) setState({ user: null, loading: false, error, authStatus });
       });
 
     return () => {
@@ -71,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ ...state, onAuthenticated }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
@@ -84,8 +120,9 @@ export function useUid(): string {
 }
 
 export async function signOut() {
-  const access = cachedUser()?.authMode === 'access';
+  const mode = cachedUser()?.authMode;
+  if (mode === 'builtin') await fetchApi('POST', '/auth/logout').catch(() => undefined); // clears the cookie
   remember(null);
   resetLive();
-  window.location.assign(access ? '/cdn-cgi/access/logout' : '/');
+  window.location.assign(mode === 'access' ? '/cdn-cgi/access/logout' : '/');
 }

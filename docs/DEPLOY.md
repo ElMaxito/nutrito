@@ -7,7 +7,7 @@ Everything runs on Cloudflare's free tier:
 | Web app (static files in `dist/`) | **Workers Static Assets** |
 | API (`/api/*`, see `server/worker.ts`) | **Worker** (same one that serves the assets) |
 | Database | **D1** (SQLite) – tables are created automatically on first use |
-| Login | **Zero Trust → Access** (free for up to 50 users) |
+| Login | **Built-in** email + password (zero config), or **Zero Trust → Access** (free for up to 50 users) |
 
 One Worker serves both: `/api/*` runs the router in `server/`, everything else is the
 built SPA (`wrangler.jsonc`, `not_found_handling: single-page-application`).
@@ -31,7 +31,35 @@ Every push to the production branch deploys.
 `npx wrangler deploy -c wrangler.local.jsonc` (after `npm run build`). With the default
 config, `npm run deploy` builds and deploys.
 
-## 2. Put it behind Cloudflare Access
+## 2. Sign-in
+
+Nutrito picks the sign-in method from the Worker variables:
+
+| Variables set | Mode |
+| --- | --- |
+| `CF_ACCESS_TEAM_DOMAIN` **and** `CF_ACCESS_AUD` | Cloudflare Access (below) |
+| `AUTH_DISABLED` = `true` | No sign-in, one shared user (local development only) |
+| nothing | **Built-in sign-in** |
+
+### Built-in sign-in (default, nothing to configure)
+
+Open the deployed URL: the **first visitor creates the owner account** (so do that right
+after deploying). Sign-ups are then closed. Account menu → **Household & Account**:
+
+- **Invite links** – single-use, valid 7 days; the invitee gets a private diary of their
+  own, the food catalog is shared. Only the owner can invite.
+- **API tokens** – for scripts and agents: `curl -H "Authorization: Bearer ntr_…" https://<your-app>/api/entries?from=2026-01-01`.
+  A token acts as the account that created it (it can't manage invites, tokens or the password).
+- **Change password**.
+
+Passwords are stored as PBKDF2-SHA256 hashes; sessions are 30-day signed `HttpOnly` cookies.
+The signing key is generated on first use and kept in the database; set a `SESSION_SECRET`
+secret to manage it yourself (changing it signs everyone out).
+
+### Cloudflare Access (optional)
+
+Use this to put an identity provider (Google, GitHub, SSO …) in front of Nutrito.
+
 
 Zero Trust → **Access → Applications → Add an application → Self-hosted**
 
@@ -63,6 +91,8 @@ Account menu → **Import backup** (JSON import is being built, see the roadmap)
 
 ## Letting an agent or script use the API
 
+With built-in sign-in, create an API token (see above). With Cloudflare Access, use a service token:
+
 1. Zero Trust → Access → **Service Auth → Service Tokens → Create** – note the
    Client ID and Secret.
 2. In the Access application, add a policy with action **Service Auth** that
@@ -81,6 +111,7 @@ curl -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" \
 | Method & path | Purpose |
 | --- | --- |
 | `GET /api/me` | who am I |
+| `/api/auth/*` | built-in sign-in: `status`, `setup`, `login`, `logout`, `register`, `invites`, `password`, `tokens` |
 | `GET /api/entries?from=YYYY-MM-DD&to=YYYY-MM-DD` | diary entries (inclusive range) |
 | `POST /api/entries` `{ entries: [...] }` | create/update entries (client-generated ids, idempotent) |
 | `DELETE /api/entries?ids=a,b` | delete entries |

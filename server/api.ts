@@ -1,13 +1,28 @@
-import { authenticate } from './auth';
+import {
+  authenticate, authMode, checkEmail, checkPassword, clearSessionCookie, hashPassword, randomToken, sessionCookie, sha256Hex,
+  verifyPassword,
+} from './auth';
 import { HttpError, type Env, type User } from './env';
 import { ensureSchema } from './schema';
 import * as v from './validate';
 
-type Handler = (ctx: { req: Request; env: Env; user: User; params: string[]; url: URL }) => Promise<unknown>;
+interface Ctx {
+  req: Request;
+  env: Env;
+  params: string[];
+  url: URL;
+  /** Response headers, e.g. for `Set-Cookie`. */
+  headers: Headers;
+}
+type Handler = (ctx: Ctx & { user: User }) => Promise<unknown>;
+type PublicHandler = (ctx: Ctx) => Promise<unknown>;
 
-const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [];
-const route = (method: string, path: string, handler: Handler) =>
-  routes.push([method, new RegExp(`^/api${path.replace(/:\w+/g, '([^/]+)')}/?$`), handler]);
+const routes: Array<{ method: string; pattern: RegExp; handler: Handler; public: boolean }> = [];
+const add = (method: string, path: string, handler: Handler, pub: boolean) =>
+  routes.push({ method, pattern: new RegExp(`^/api${path.replace(/:\w+/g, '([^/]+)')}/?$`), handler, public: pub });
+const route = (method: string, path: string, handler: Handler) => add(method, path, handler, false);
+/** Reachable without being signed in (sign-in itself). */
+const publicRoute = (method: string, path: string, handler: PublicHandler) => add(method, path, handler as Handler, true);
 
 const body = async (req: Request) => {
   try {
@@ -25,7 +40,178 @@ async function batch(db: D1Database, stmts: D1PreparedStatement[], size = 100) {
 
 // ---------------------------------------------------------------- account
 
-route('GET', '/me', async ({ user }) => ({ id: user.id, email: user.email, authMode: user.mode }));
+route('GET', '/me', async ({ user }) => ({ id: user.id, email: user.email, authMode: user.mode, role: user.role }));
+
+// ---------------------------------------------------------------- built-in sign-in
+// Only active when neither Cloudflare Access nor AUTH_DISABLED is configured.
+
+const WEEK = 7 * 86_400_000;
+
+const requireBuiltin = (env: Env) => {
+  if (authMode(env) !== 'builtin') throw new HttpError(400, 'Built-in sign-in is not enabled on this deployment', 'not_builtin');
+};
+
+/** Account management needs a browser session, not an API token, and (for invites) the owner. */
+const requireSession = (env: Env, user: User, owner = false) => {
+  requireBuiltin(env);
+  if (user.viaToken) throw new HttpError(403, 'Not available with an API token');
+  if (owner && user.role !== 'owner') throw new HttpError(403, 'Only the owner can do this');
+};
+
+const signedIn = async ({ req, env, headers }: Ctx, id: string, email: string, role: 'owner' | 'member', passwordHash: string) => {
+  headers.append('Set-Cookie', await sessionCookie(req, env, id, passwordHash));
+  return { id, email, authMode: 'builtin', role };
+};
+
+const credentials = async (req: Request) => {
+  const b = await body(req);
+  return { b, email: checkEmail(b?.email), password: checkPassword(b?.password) };
+};
+
+publicRoute('GET', '/auth/status', async ({ env, url }) => {
+  const mode = authMode(env);
+  const invite = url.searchParams.get('invite');
+  const hasUsers = !!(await env.DB.prepare(`SELECT 1 AS x FROM users LIMIT 1`).first());
+  if (!invite || mode !== 'builtin') return { mode, hasUsers };
+  const valid = await env.DB.prepare(`SELECT 1 AS x FROM invites WHERE code = ? AND used_by IS NULL AND expires_at > ?`)
+    .bind(invite, Date.now())
+    .first();
+  return { mode, hasUsers, inviteValid: !!valid };
+});
+
+/** First run: the first account becomes the owner; after that, sign-ups are closed (invites only). */
+publicRoute('POST', '/auth/setup', async (ctx) => {
+  requireBuiltin(ctx.env);
+  const { email, password } = await credentials(ctx.req);
+  const id = crypto.randomUUID();
+  const passwordHash = await hashPassword(password);
+  const res = await ctx.env.DB.prepare(
+    `INSERT INTO users (id, email, password_hash, role, created_at)
+     SELECT ?1, ?2, ?3, 'owner', ?4 WHERE NOT EXISTS (SELECT 1 FROM users)`,
+  )
+    .bind(id, email, passwordHash, Date.now())
+    .run();
+  if (res.meta.changes !== 1) throw new HttpError(403, 'Instance is already set up. Please sign in.', 'already_setup');
+  return signedIn(ctx, id, email, 'owner', passwordHash);
+});
+
+publicRoute('POST', '/auth/login', async (ctx) => {
+  requireBuiltin(ctx.env);
+  const { email, password } = await credentials(ctx.req).catch(() => {
+    throw new HttpError(401, 'Invalid email or password');
+  });
+  const row = await ctx.env.DB.prepare(`SELECT id, email, password_hash, role FROM users WHERE email = ?`)
+    .bind(email)
+    .first<{ id: string; email: string; password_hash: string; role: 'owner' | 'member' }>();
+  // Unknown emails cost the same time as wrong passwords, and get the same answer.
+  const ok = row ? await verifyPassword(password, row.password_hash) : (await hashPassword(password), false);
+  if (!row || !ok) throw new HttpError(401, 'Invalid email or password');
+  return signedIn(ctx, row.id, row.email, row.role, row.password_hash);
+});
+
+publicRoute('POST', '/auth/logout', async ({ req, headers }) => {
+  headers.append('Set-Cookie', clearSessionCookie(req));
+  return { ok: true };
+});
+
+/** Join through a single-use invite link. */
+publicRoute('POST', '/auth/register', async (ctx) => {
+  requireBuiltin(ctx.env);
+  const { b, email, password } = await credentials(ctx.req);
+  const code = v.str(b.inviteCode, 200);
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const passwordHash = await hashPassword(password);
+
+  const claim = await ctx.env.DB.prepare(
+    `UPDATE invites SET used_by = ?1, used_at = ?2 WHERE code = ?3 AND used_by IS NULL AND expires_at > ?2`,
+  )
+    .bind(id, now, code)
+    .run();
+  if (claim.meta.changes !== 1) throw new HttpError(403, 'This invite link is invalid or has expired', 'invalid_invite');
+
+  try {
+    await ctx.env.DB.prepare(`INSERT INTO users (id, email, password_hash, role, created_at) VALUES (?, ?, ?, 'member', ?)`)
+      .bind(id, email, passwordHash, now)
+      .run();
+  } catch (e) {
+    // Don't burn the invite on a mistake (e.g. the email is taken).
+    await ctx.env.DB.prepare(`UPDATE invites SET used_by = NULL, used_at = NULL WHERE code = ?`).bind(code).run();
+    if (/UNIQUE/i.test(String(e))) throw new HttpError(409, 'An account with this email already exists');
+    throw e;
+  }
+  return signedIn(ctx, id, email, 'member', passwordHash);
+});
+
+route('GET', '/auth/invites', async ({ env, user }) => {
+  requireSession(env, user, true);
+  const { results } = await env.DB.prepare(
+    `SELECT code, expires_at AS expiresAt, created_by AS createdBy FROM invites
+     WHERE used_by IS NULL AND expires_at > ? ORDER BY expires_at DESC`,
+  )
+    .bind(Date.now())
+    .all();
+  return results;
+});
+
+route('POST', '/auth/invites', async ({ env, user }) => {
+  requireSession(env, user, true);
+  const code = randomToken(24);
+  const expiresAt = Date.now() + WEEK;
+  await env.DB.prepare(`INSERT INTO invites (code, created_by, expires_at) VALUES (?, ?, ?)`).bind(code, user.id, expiresAt).run();
+  return { code, expiresAt };
+});
+
+route('DELETE', '/auth/invites/:code', async ({ env, user, params }) => {
+  requireSession(env, user, true);
+  await env.DB.prepare(`DELETE FROM invites WHERE code = ? AND used_by IS NULL`).bind(decodeURIComponent(params[0])).run();
+  return { ok: true };
+});
+
+route('POST', '/auth/password', async ({ req, env, user, headers }) => {
+  requireSession(env, user);
+  const b = await body(req);
+  const next = checkPassword(b?.newPassword);
+  const row = await env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`).bind(user.id).first<{ password_hash: string }>();
+  if (!row || typeof b?.currentPassword !== 'string' || !(await verifyPassword(b.currentPassword, row.password_hash))) {
+    throw new HttpError(403, 'Current password is incorrect');
+  }
+  const nextHash = await hashPassword(next);
+  await env.DB.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).bind(nextHash, user.id).run();
+  // Rotate this session cookie; all older sessions signed for the previous hash are now invalid.
+  headers.append('Set-Cookie', await sessionCookie(req, env, user.id, nextHash));
+  return { ok: true };
+});
+
+route('GET', '/auth/tokens', async ({ env, user }) => {
+  requireSession(env, user);
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC`,
+  )
+    .bind(user.id)
+    .all();
+  return results;
+});
+
+/** The token itself is shown once; only its hash is stored. */
+route('POST', '/auth/tokens', async ({ req, env, user }) => {
+  requireSession(env, user);
+  const name = v.str((await body(req))?.name, 60).trim();
+  if (!name) throw new HttpError(400, 'Give the token a name');
+  const id = crypto.randomUUID();
+  const token = `ntr_${randomToken(32)}`;
+  const createdAt = Date.now();
+  await env.DB.prepare(`INSERT INTO api_tokens (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)`)
+    .bind(id, user.id, name, await sha256Hex(token), createdAt)
+    .run();
+  return { id, name, token, createdAt };
+});
+
+route('DELETE', '/auth/tokens/:id', async ({ env, user, params }) => {
+  requireSession(env, user);
+  await env.DB.prepare(`DELETE FROM api_tokens WHERE id = ? AND user_id = ?`).bind(decodeURIComponent(params[0]), user.id).run();
+  return { ok: true };
+});
 
 // ---------------------------------------------------------------- diary
 
@@ -275,25 +461,27 @@ route('GET', '/export', async ({ env, user }) => {
 
 export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
   try {
     // Entry point for (re-)authentication: Cloudflare Access sends the user
     // through its login and back here; we then return to the app.
     if (url.pathname === '/api/login') {
-      await authenticate(req, env);
-      return Response.redirect(new URL('/diary', url).toString(), 302);
+      if (authMode(env) === 'access') await authenticate(req, env);
+      return Response.redirect(new URL(authMode(env) === 'access' ? '/diary' : '/', url).toString(), 302);
     }
     const match = routes
-      .map(([method, re, h]) => ({ method, m: url.pathname.match(re), h }))
-      .filter((r) => r.m);
+      .map((r) => ({ r, m: url.pathname.match(r.pattern) }))
+      .filter((x) => x.m);
     if (!match.length) throw new HttpError(404, 'Not found');
-    const hit = match.find((r) => r.method === req.method);
+    const hit = match.find((x) => x.r.method === req.method);
     if (!hit) throw new HttpError(405, 'Method not allowed');
     if (!env.DB) throw new HttpError(500, 'No D1 database bound as "DB". Add a D1 binding named DB to the Worker.', 'no_db');
 
-    const user = await authenticate(req, env);
+    // The schema comes first: built-in sign-in reads users, tokens and the session secret.
     await ensureSchema(env.DB);
-    const result = await hit.h({ req, env, user, params: hit.m!.slice(1), url });
-    return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
+    const user = hit.r.public ? undefined : await authenticate(req, env);
+    const result = await hit.r.handler({ req, env, user: user!, params: hit.m!.slice(1), url, headers });
+    return Response.json(result, { headers });
   } catch (e) {
     const err = e instanceof HttpError ? e : new HttpError(500, 'Internal error');
     if (!(e instanceof HttpError)) console.error(e);

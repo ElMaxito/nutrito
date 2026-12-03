@@ -2,7 +2,7 @@
 // separate migration step ("connect the repo and deploy"). Statements are
 // idempotent; add new ones at the end and bump SCHEMA_VERSION.
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -54,24 +54,52 @@ const SCHEMA = [
      measured_at INTEGER NOT NULL
    )`,
   `CREATE INDEX IF NOT EXISTS weights_user ON weights(user_id, measured_at)`,
+  // v2: built-in sign-in (see auth.ts).
+  `CREATE TABLE IF NOT EXISTS users (
+     id TEXT PRIMARY KEY,
+     email TEXT UNIQUE NOT NULL,
+     password_hash TEXT NOT NULL,
+     role TEXT NOT NULL DEFAULT 'member',
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS invites (
+     code TEXT PRIMARY KEY,
+     created_by TEXT NOT NULL,
+     expires_at INTEGER NOT NULL,
+     used_by TEXT,
+     used_at INTEGER
+   )`,
+  `CREATE TABLE IF NOT EXISTS api_tokens (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     token_hash TEXT UNIQUE NOT NULL,
+     created_at INTEGER NOT NULL,
+     last_used_at INTEGER
+   )`,
+  `CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id)`,
 ];
 
-let ready: Promise<void> | null = null;
+const ready = new WeakMap<D1Database, Promise<void>>();
 
 export function ensureSchema(db: D1Database): Promise<void> {
-  ready ??= (async () => {
-    const row = await db
-      .prepare(`SELECT value FROM meta WHERE key = 'schema_version'`)
-      .first<{ value: string }>()
-      .catch(() => null);
-    if (row && Number(row.value) >= SCHEMA_VERSION) return;
-    await db.batch([
-      ...SCHEMA.map((sql) => db.prepare(sql)),
-      db.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)`).bind(String(SCHEMA_VERSION)),
-    ]);
-  })().catch((e) => {
-    ready = null; // retry on the next request
-    throw e;
-  });
-  return ready;
+  let p = ready.get(db);
+  if (!p) {
+    p = (async () => {
+      const row = await db
+        .prepare(`SELECT value FROM meta WHERE key = 'schema_version'`)
+        .first<{ value: string }>()
+        .catch(() => null);
+      if (row && Number(row.value) >= SCHEMA_VERSION) return;
+      await db.batch([
+        ...SCHEMA.map((sql) => db.prepare(sql)),
+        db.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)`).bind(String(SCHEMA_VERSION)),
+      ]);
+    })().catch((e) => {
+      ready.delete(db); // retry on the next request
+      throw e;
+    });
+    ready.set(db, p);
+  }
+  return p;
 }

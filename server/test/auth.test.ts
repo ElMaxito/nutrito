@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { authenticate } from '../auth';
+import { authenticate, authMode } from '../auth';
 import type { Env } from '../env';
 
 // Signs tokens with a throwaway RSA key and serves its public half as the
@@ -74,8 +74,35 @@ describe('Cloudflare Access authentication', () => {
     await expect(authenticate(req(forged), env)).rejects.toMatchObject({ status: 401 });
   });
 
-  it('refuses to run without configuration unless explicitly disabled', async () => {
-    await expect(authenticate(req(), { DB: env.DB } as Env)).rejects.toMatchObject({ status: 500, code: 'auth_not_configured' });
-    await expect(authenticate(req(), { DB: env.DB, AUTH_DISABLED: 'true' } as Env)).resolves.toMatchObject({ id: 'local' });
+  it.each(['x', 'a.b', 'a.b.c', '!!!.###.$$$', `${btoa('null')}.${btoa('null')}.c2ln`])('answers 401, not 500, to the malformed token %s', async (token) => {
+    await expect(authenticate(req(token), env)).rejects.toMatchObject({ status: 401, message: 'Malformed access token' });
+  });
+
+  it('refetches the certificates for an unknown key id at most once a minute', async () => {
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const fresh = (await import('../auth')).authenticate;
+      const unknown = await sign(claims(), 'rotated');
+      for (let i = 0; i < 3; i++) await expect(fresh(req(unknown), env)).rejects.toMatchObject({ status: 401 });
+      expect(fetch).toHaveBeenCalledTimes(1); // the initial load; no forced refetch right after it
+
+      vi.setSystemTime(Date.now() + 61_000);
+      await expect(fresh(req(unknown), env)).rejects.toMatchObject({ status: 401 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('only runs without sign-in when explicitly disabled, and fails closed when Access is half configured', async () => {
+    const bare = { DB: env.DB } as Env;
+    expect(authMode(bare)).toBe('builtin');
+    await expect(authenticate(req(), bare)).rejects.toMatchObject({ status: 401, code: 'signin' });
+    await expect(authenticate(req(), { ...bare, AUTH_DISABLED: 'true' })).resolves.toMatchObject({ id: 'local', mode: 'disabled' });
+    expect(authMode({ ...bare, AUTH_DISABLED: 'true', CF_ACCESS_TEAM_DOMAIN: DOMAIN, CF_ACCESS_AUD: AUD })).toBe('access');
+    expect(() => authMode({ ...bare, CF_ACCESS_TEAM_DOMAIN: DOMAIN })).toThrow(/partially configured/i);
+    expect(() => authMode({ ...bare, CF_ACCESS_AUD: AUD })).toThrow(/partially configured/i);
+    await expect(authenticate(req(await sign(claims({ exp: undefined }))), env)).rejects.toMatchObject({ status: 401 });
   });
 });
