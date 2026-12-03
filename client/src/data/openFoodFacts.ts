@@ -1,13 +1,38 @@
 import { NUTRIENT_KEYS, emptyTotals, num } from '@/lib/nutrition';
+import { getDefaultCurrency } from '@/lib/currency';
 import type { FoodItem, NutritionalInfo } from './types';
 
 // Open Food Facts – free product database. Only the fields we need are
 // requested to keep responses small.
 
-const FIELDS = [
+const BASE_FIELDS = [
   'code', 'product_name', 'product_name_de', 'product_name_en', 'generic_name', 'brands',
   'quantity', 'product_quantity', 'serving_quantity', 'nutriments',
-].join(',');
+];
+
+/** Two-letter language of the browser/locale ("de-CH" → "de"), or '' if unknown. */
+const languageOf = (locale?: string) => {
+  const raw = locale ?? (typeof navigator !== 'undefined' ? navigator.language : '');
+  const lang = (raw ?? '').slice(0, 2).toLowerCase();
+  return /^[a-z]{2}$/.test(lang) ? lang : '';
+};
+
+/** The fields to request – including the product name in the user's language. */
+const fields = () => {
+  const lang = languageOf();
+  const list = lang && !BASE_FIELDS.includes(`product_name_${lang}`) ? [...BASE_FIELDS, `product_name_${lang}`] : BASE_FIELDS;
+  return list.join(',');
+};
+
+/** The best product name for the user's language, falling back to the generic and English/German ones. */
+export function pickProductName(product: Record<string, any>, locale?: string): string {
+  const lang = languageOf(locale);
+  const candidates = [lang && product[`product_name_${lang}`], product.product_name, product.product_name_en, product.product_name_de, product.generic_name];
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) return c.trim();
+  }
+  return '';
+}
 
 export type OffProduct = Omit<FoodItem, 'price' | 'costPerGram' | 'lastUpdated'> & {
   price?: FoodItem['price'];
@@ -28,7 +53,7 @@ export function parseQuantity(text: string | undefined): number {
 
 function toFood(p: Record<string, any>): OffProduct | null {
   const code = String(p.code ?? '').trim();
-  const name = (p.product_name_de || p.product_name || p.product_name_en || p.generic_name || '').trim();
+  const name = pickProductName(p);
   if (!code || !name) return null;
   const n = p.nutriments ?? {};
   const kcal = n['energy-kcal_100g'] ?? n['energy-kcal'] ?? (num(n['energy_100g']) ? num(n['energy_100g']) / 4.184 : 0);
@@ -64,7 +89,7 @@ async function getJson(url: string, signal?: AbortSignal) {
 
 export async function lookupBarcode(barcode: string, signal?: AbortSignal): Promise<OffProduct | null> {
   const data = await getJson(
-    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=${FIELDS}`,
+    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=${fields()}`,
     signal,
   );
   return data?.status === 1 && data.product ? toFood({ code: barcode, ...data.product }) : null;
@@ -77,7 +102,7 @@ export async function searchProducts(term: string, signal?: AbortSignal): Promis
     action: 'process',
     json: '1',
     page_size: '25',
-    fields: FIELDS,
+    fields: fields(),
   });
   const data = await getJson(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, signal);
   return (data?.products ?? []).map(toFood).filter(Boolean) as OffProduct[];
@@ -86,5 +111,5 @@ export async function searchProducts(term: string, signal?: AbortSignal): Promis
 /** Turn an Open Food Facts product into a full FoodItem draft (price unknown). */
 export const offToDraft = (p: OffProduct): Omit<FoodItem, 'costPerGram' | 'lastUpdated'> => ({
   ...p,
-  price: p.price ?? { amount: 0, currency: 'EUR', store: '', date: Date.now() },
+  price: p.price ?? { amount: 0, currency: getDefaultCurrency(), store: '', date: Date.now() },
 });

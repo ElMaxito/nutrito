@@ -86,8 +86,9 @@ issuer, expiry), so a request that somehow bypasses Access is rejected too.
 
 ## 3. Import a backup
 
-Account menu → **Import backup** (JSON import is being built, see the roadmap). Until then,
-`POST /api/import` accepts the same shapes as `GET /api/export`.
+Account menu → **Import backup**, then pick a file from **Export my data**. The backup contains your
+diary, meals, weights, goal and the product catalog; importing is safe to repeat. The same data can be
+sent to `POST /api/import` (same shapes as `GET /api/export`).
 
 ## Letting an agent or script use the API
 
@@ -116,13 +117,16 @@ curl -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" \
 | `POST /api/entries` `{ entries: [...] }` | create/update entries (client-generated ids, idempotent) |
 | `DELETE /api/entries?ids=a,b` | delete entries |
 | `GET /api/recent` | recently used foods with last amount |
-| `GET /api/foods`, `PUT /api/foods/:barcode` | shared product catalog (nutrition per 100 g) |
+| `GET /api/foods`, `PUT/DELETE /api/foods/:barcode` | shared product catalog (nutrition per 100 g); deleting also drops the price history, diary entries keep their own values |
 | `GET /api/foods/:barcode/prices` | price history |
 | `GET /api/meals`, `PUT/DELETE /api/meals/:id` | saved meals |
 | `GET/PUT /api/goal` | daily goals |
 | `GET /api/weights`, `PUT/DELETE /api/weights/:id` | weight log |
-| `GET /api/export` | all your data as JSON |
+| `GET /api/export` | all your data as JSON (including the product catalog) |
 | `POST /api/import` | bulk import (same shapes as export) |
+
+Writes (`POST`/`PUT`/`DELETE`) need `Content-Type: application/json`. Browser sessions (cookies) are
+also rejected when the request comes from another origin (CSRF protection); API tokens are not affected.
 
 ## Local development
 

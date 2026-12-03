@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Loader2, ScanLine } from 'lucide-react';
+import { Loader2, ScanLine, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,7 @@ import { saveFood, type FoodDraft } from '@/data/foods';
 import { lookupBarcode, offToDraft } from '@/data/openFoodFacts';
 import type { FoodItem } from '@/data/types';
 import { useFoods } from '@/hooks/data';
+import { getDefaultCurrency, rememberCurrency } from '@/lib/currency';
 import { caloriesFromMacros, num } from '@/lib/nutrition';
 import { background } from '@/lib/notify';
 import { round } from '@/lib/format';
@@ -30,7 +31,7 @@ function toFields(f?: Partial<FoodDraft> | null): Fields {
     brand: f?.brand ?? '',
     totalWeight: f?.totalWeight ? str(f.totalWeight) : '',
     price: f?.price?.amount ? str(f.price.amount) : '',
-    currency: f?.price?.currency || 'EUR',
+    currency: f?.price?.currency || getDefaultCurrency(),
     store: f?.price?.store ?? '',
     servingSize: str(f?.servingSize ?? 100),
     calories: n ? str(n.calories) : '',
@@ -48,12 +49,14 @@ function toFields(f?: Partial<FoodDraft> | null): Fields {
  * whole package – exactly as printed on the label.
  */
 export function FoodForm({
-  existing, prefill, onSaved, onCancel, submitLabel = 'Save',
+  existing, prefill, onSaved, onCancel, onDelete, submitLabel = 'Save',
 }: {
   existing?: FoodItem | null;
   prefill?: Partial<FoodDraft> | null;
   onSaved: (food: FoodItem) => void;
   onCancel: () => void;
+  /** Shows a Delete button when editing an existing item. */
+  onDelete?: (food: FoodItem) => void;
   submitLabel?: string;
 }) {
   const { foods } = useFoods();
@@ -117,7 +120,7 @@ export function FoodForm({
       totalWeight: parse(f.totalWeight),
       price: {
         amount: parse(f.price),
-        currency: f.currency.trim().toUpperCase() || 'EUR',
+        currency: f.currency.trim().toUpperCase() || getDefaultCurrency(),
         store: f.store.trim(),
         date: previous && previous.price.amount === parse(f.price) ? previous.price.date : Date.now(),
       },
@@ -135,6 +138,7 @@ export function FoodForm({
         ? { openFoodFactsId: prefill?.openFoodFactsId || previous?.openFoodFactsId }
         : {}),
     };
+    rememberCurrency(draft.price.currency);
     const { food, saved } = saveFood(draft);
     background(saved, 'Could not save the item');
     toast.success(previous ? `${food.name} updated` : `${food.name} saved to your items`);
@@ -182,7 +186,7 @@ export function FoodForm({
         </div>
         <p className="text-xs text-muted-foreground">
           {costPer100 !== null
-            ? `= ${costPer100.toFixed(2)} ${f.currency || 'EUR'} per 100 g`
+            ? `= ${costPer100.toFixed(2)} ${f.currency || getDefaultCurrency()} per 100 g`
             : 'Add price and package size to track what you spend.'}
         </p>
       </fieldset>
@@ -220,6 +224,11 @@ export function FoodForm({
           {submitLabel}
         </Button>
       </div>
+      {editing && onDelete && (
+        <Button type="button" variant="ghost" className="h-10 w-full text-destructive hover:text-destructive" onClick={() => onDelete(editing)}>
+          <Trash2 /> Delete item
+        </Button>
+      )}
     </form>
   );
 }

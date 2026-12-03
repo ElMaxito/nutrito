@@ -1,14 +1,17 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Package, Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/PageHeader';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FoodForm } from '@/components/food/FoodForm';
-import { searchFoods } from '@/data/foods';
+import { deleteFood, searchFoods } from '@/data/foods';
 import type { FoodItem } from '@/data/types';
 import { useFoods, useRecentFoods } from '@/hooks/data';
+import { background } from '@/lib/notify';
 import { cn } from '@/lib/utils';
 
 type Sort = 'recent' | 'name';
@@ -19,6 +22,7 @@ export default function ItemsPage() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
   const [editing, setEditing] = useState<FoodItem | 'new' | null>(null);
+  const [removing, setRemoving] = useState<FoodItem | null>(null);
   const q = useDeferredValue(query.trim());
 
   const shown = useMemo(() => {
@@ -111,10 +115,25 @@ export default function ItemsPage() {
               existing={editing === 'new' ? null : editing}
               onSaved={() => setEditing(null)}
               onCancel={() => setEditing(null)}
+              onDelete={(food) => setRemoving(food)}
             />
           </DialogContent>
         </Dialog>
       )}
+
+      <ConfirmDialog
+        open={!!removing}
+        title={removing ? `Delete “${removing.name}”?` : ''}
+        description="Remove from your product catalog? Past diary entries are not affected."
+        confirmLabel="Delete item"
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          background(deleteFood(removing.barcode), 'Could not delete the item');
+          toast.success(`${removing.name} deleted`);
+          setEditing(null);
+        }}
+      />
     </div>
   );
 }

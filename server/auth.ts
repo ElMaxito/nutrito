@@ -116,8 +116,9 @@ async function authenticateAccess(request: Request, env: Env, domain: string): P
   if (email) return { id: email, email, mode: 'access' };
   // Service tokens (agents, scripts) carry no email.
   const owner = env.SERVICE_TOKEN_OWNER?.trim().toLowerCase();
-  if (owner) return { id: owner, email: owner, mode: 'access' };
-  return { id: `service:${claims.common_name || claims.sub}`, email: '', mode: 'access' };
+  // viaToken: not a browser session, so no CSRF checks apply.
+  if (owner) return { id: owner, email: owner, mode: 'access', viaToken: true };
+  return { id: `service:${claims.common_name || claims.sub}`, email: '', mode: 'access', viaToken: true };
 }
 
 // ---------------------------------------------------------------- passwords

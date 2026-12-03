@@ -9,6 +9,7 @@ import { WeightCard } from '@/components/progress/WeightCard';
 import type { Entry } from '@/data/types';
 import { useGoal, useRange } from '@/hooks/data';
 import { addDays, dayStart, todayKey, type DayKey } from '@/lib/dates';
+import { getDefaultCurrency } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 
 const BAR = '#38b2ac';
@@ -83,7 +84,7 @@ export default function ProgressPage() {
   const { data, ready } = useRange(addDays(today, -(days - 1)), today);
   const { effective: goal } = useGoal();
   const s = useMemo(() => summarize(data, today, days), [data, today, days]);
-  const currency = data?.[0]?.item.currency ?? 'EUR';
+  const currency = data?.[0]?.item.currency ?? getDefaultCurrency();
 
   return (
     <div className="space-y-4">

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Download, LogOut, Upload, Users } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { get } from '@/lib/api';
+import { todayKey } from '@/lib/dates';
 import { reportError } from '@/lib/notify';
 import { signOut, useAuth } from '@/lib/auth';
 import {
@@ -92,7 +93,7 @@ async function exportData() {
   try {
     const data = await get('/export');
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `nutrito-export-${new Date().toISOString().slice(0, 10)}.json` });
+    const a = Object.assign(document.createElement('a'), { href: url, download: `nutrito-export-${todayKey()}.json` });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {

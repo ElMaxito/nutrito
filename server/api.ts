@@ -25,10 +25,21 @@ const route = (method: string, path: string, handler: Handler) => add(method, pa
 const publicRoute = (method: string, path: string, handler: PublicHandler) => add(method, path, handler as Handler, true);
 
 const body = async (req: Request) => {
+  if (!(req.headers.get('Content-Type') ?? '').toLowerCase().includes('application/json')) {
+    throw new HttpError(415, 'Content-Type must be application/json');
+  }
   try {
     return (await req.json()) as any;
   } catch {
     throw new HttpError(400, 'Invalid JSON body');
+  }
+};
+/** `decodeURIComponent` that answers 400 instead of crashing on malformed escapes. */
+const decodeParam = (raw: string) => {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    throw new HttpError(400, 'Malformed URL parameter');
   }
 };
 const parse = <T>(row: { data: string }) => JSON.parse(row.data) as T;
@@ -164,7 +175,7 @@ route('POST', '/auth/invites', async ({ env, user }) => {
 
 route('DELETE', '/auth/invites/:code', async ({ env, user, params }) => {
   requireSession(env, user, true);
-  await env.DB.prepare(`DELETE FROM invites WHERE code = ? AND used_by IS NULL`).bind(decodeURIComponent(params[0])).run();
+  await env.DB.prepare(`DELETE FROM invites WHERE code = ? AND used_by IS NULL`).bind(decodeParam(params[0])).run();
   return { ok: true };
 });
 
@@ -209,7 +220,7 @@ route('POST', '/auth/tokens', async ({ req, env, user }) => {
 
 route('DELETE', '/auth/tokens/:id', async ({ env, user, params }) => {
   requireSession(env, user);
-  await env.DB.prepare(`DELETE FROM api_tokens WHERE id = ? AND user_id = ?`).bind(decodeURIComponent(params[0]), user.id).run();
+  await env.DB.prepare(`DELETE FROM api_tokens WHERE id = ? AND user_id = ?`).bind(decodeParam(params[0]), user.id).run();
   return { ok: true };
 });
 
@@ -292,7 +303,7 @@ route('GET', '/foods', async ({ env }) => {
 });
 
 route('PUT', '/foods/:id', async ({ req, env, user, params }) => {
-  const food = v.food({ ...(await body(req)), barcode: decodeURIComponent(params[0]) });
+  const food = v.food({ ...(await body(req)), barcode: decodeParam(params[0]) });
   food.lastUpdated = Date.now();
   const prev = await env.DB.prepare(`SELECT data FROM foods WHERE id = ?`).bind(food.barcode).first<{ data: string }>();
   const old = prev ? parse<ReturnType<typeof v.food>>(prev) : null;
@@ -313,11 +324,21 @@ route('PUT', '/foods/:id', async ({ req, env, user, params }) => {
   return food;
 });
 
+/** Removes the item from the shared catalog; diary entries keep their own snapshot of nutrition and price. */
+route('DELETE', '/foods/:id', async ({ env, params }) => {
+  const id = decodeParam(params[0]);
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM foods WHERE id = ?`).bind(id),
+    env.DB.prepare(`DELETE FROM price_history WHERE food_id = ?`).bind(id),
+  ]);
+  return { ok: true };
+});
+
 route('GET', '/foods/:id/prices', async ({ env, params }) => {
   const { results } = await env.DB.prepare(
     `SELECT amount, currency, store, weight, recorded_at AS date FROM price_history WHERE food_id = ? ORDER BY recorded_at DESC LIMIT 100`,
   )
-    .bind(decodeURIComponent(params[0]))
+    .bind(decodeParam(params[0]))
     .all();
   return results;
 });
@@ -333,7 +354,7 @@ route('GET', '/meals', async ({ env, user }) => {
 
 route('PUT', '/meals/:id', async ({ req, env, user, params }) => {
   const meal = v.meal(await body(req));
-  const id = v.id(decodeURIComponent(params[0]), 'meal id');
+  const id = v.id(decodeParam(params[0]), 'meal id');
   await env.DB.prepare(
     `INSERT INTO meals (id, user_id, name, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
      ON CONFLICT(id) DO UPDATE SET name = ?3, data = ?4, updated_at = ?5 WHERE meals.user_id = ?2`,
@@ -344,7 +365,7 @@ route('PUT', '/meals/:id', async ({ req, env, user, params }) => {
 });
 
 route('DELETE', '/meals/:id', async ({ env, user, params }) => {
-  await env.DB.prepare(`DELETE FROM meals WHERE id = ? AND user_id = ?`).bind(decodeURIComponent(params[0]), user.id).run();
+  await env.DB.prepare(`DELETE FROM meals WHERE id = ? AND user_id = ?`).bind(decodeParam(params[0]), user.id).run();
   return { ok: true };
 });
 
@@ -381,13 +402,13 @@ route('PUT', '/weights/:id', async ({ req, env, user, params }) => {
     `INSERT INTO weights (id, user_id, weight, measured_at) VALUES (?1, ?2, ?3, ?4)
      ON CONFLICT(id) DO UPDATE SET weight = ?3, measured_at = ?4 WHERE weights.user_id = ?2`,
   )
-    .bind(v.id(decodeURIComponent(params[0])), user.id, weight, v.num(b.date, Date.now()))
+    .bind(v.id(decodeParam(params[0])), user.id, weight, v.num(b.date, Date.now()))
     .run();
   return { ok: true };
 });
 
 route('DELETE', '/weights/:id', async ({ env, user, params }) => {
-  await env.DB.prepare(`DELETE FROM weights WHERE id = ? AND user_id = ?`).bind(decodeURIComponent(params[0]), user.id).run();
+  await env.DB.prepare(`DELETE FROM weights WHERE id = ? AND user_id = ?`).bind(decodeParam(params[0]), user.id).run();
   return { ok: true };
 });
 
@@ -401,6 +422,8 @@ route('POST', '/import', async ({ req, env, user }) => {
 
   for (const raw of v.arr<any>(b.foods)) {
     const food = v.food(raw);
+    // The catalog is shared: a far-future timestamp would make this row win every later import.
+    food.lastUpdated = Math.min(food.lastUpdated, now);
     stmts.push(
       env.DB.prepare(
         `INSERT INTO foods (id, name, data, created_by, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -412,7 +435,10 @@ route('POST', '/import', async ({ req, env, user }) => {
   for (const raw of v.arr<any>(b.meals)) {
     const meal = v.meal(raw);
     stmts.push(
-      env.DB.prepare(`INSERT OR REPLACE INTO meals (id, user_id, name, data, updated_at) VALUES (?, ?, ?, ?, ?)`).bind(
+      env.DB.prepare(
+        `INSERT INTO meals (id, user_id, name, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(id) DO UPDATE SET name = ?3, data = ?4, updated_at = ?5 WHERE meals.user_id = ?2`,
+      ).bind(
         v.id(raw.id, 'meal id'), user.id, meal.name, JSON.stringify(meal), v.num(raw.lastUpdated, now),
       ),
     );
@@ -427,7 +453,10 @@ route('POST', '/import', async ({ req, env, user }) => {
   for (const w of v.arr<any>(b.weights)) {
     if (v.num(w.weight) <= 0) continue;
     stmts.push(
-      env.DB.prepare(`INSERT OR REPLACE INTO weights (id, user_id, weight, measured_at) VALUES (?, ?, ?, ?)`).bind(
+      env.DB.prepare(
+        `INSERT INTO weights (id, user_id, weight, measured_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(id) DO UPDATE SET weight = ?3, measured_at = ?4 WHERE weights.user_id = ?2`,
+      ).bind(
         v.id(w.id), user.id, v.num(w.weight), v.num(w.date, now),
       ),
     );
@@ -439,11 +468,13 @@ route('POST', '/import', async ({ req, env, user }) => {
 /** Everything that belongs to you, as one JSON file. */
 route('GET', '/export', async ({ env, user }) => {
   const q = (sql: string) => env.DB.prepare(sql).bind(user.id).all<any>().then((r) => r.results);
-  const [entries, meals, goal, weights] = await Promise.all([
+  const [entries, meals, goal, weights, foods] = await Promise.all([
     q(`SELECT id, day, meal_type AS mealType, position, created_at AS createdAt, data FROM entries WHERE user_id = ? ORDER BY day, position`),
     q(`SELECT id, data, updated_at AS lastUpdated FROM meals WHERE user_id = ?`),
     q(`SELECT data FROM goals WHERE user_id = ?`),
     q(`SELECT id, weight, measured_at AS date FROM weights WHERE user_id = ?`),
+    // The catalog is shared by all users of the deployment; included so a backup restores the items too.
+    env.DB.prepare(`SELECT data FROM foods ORDER BY name COLLATE NOCASE`).all<{ data: string }>().then((r) => r.results),
   ]);
   return {
     format: 'nutrito-export',
@@ -454,14 +485,36 @@ route('GET', '/export', async ({ env, user }) => {
     meals: meals.map(({ data, ...m }: any) => ({ ...JSON.parse(data), ...m })),
     goal: goal[0] ? JSON.parse(goal[0].data) : null,
     weights,
+    foods: foods.map(parse),
   };
 });
 
 // ---------------------------------------------------------------- dispatcher
 
+const SECURITY_HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+const MUTATING = new Set(['POST', 'PUT', 'DELETE']);
+
+/**
+ * CSRF: cookie-authenticated writes must come from our own origin. Browsers always
+ * send `Origin` on cross-origin writes and `Sec-Fetch-Site` on modern engines; API
+ * tokens (no cookies involved) are exempt.
+ */
+function checkSameOrigin(req: Request, url: URL) {
+  const origin = req.headers.get('Origin');
+  const site = req.headers.get('Sec-Fetch-Site');
+  if ((origin && origin !== url.origin) || (site && site !== 'same-origin' && site !== 'none')) {
+    throw new HttpError(403, 'Cross-origin request blocked');
+  }
+}
+
 export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
-  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  const headers = new Headers(SECURITY_HEADERS);
   try {
     // Entry point for (re-)authentication: Cloudflare Access sends the user
     // through its login and back here; we then return to the app.
@@ -480,11 +533,12 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     // The schema comes first: built-in sign-in reads users, tokens and the session secret.
     await ensureSchema(env.DB);
     const user = hit.r.public ? undefined : await authenticate(req, env);
+    if (MUTATING.has(req.method) && !user?.viaToken) checkSameOrigin(req, url);
     const result = await hit.r.handler({ req, env, user: user!, params: hit.m!.slice(1), url, headers });
     return Response.json(result, { headers });
   } catch (e) {
     const err = e instanceof HttpError ? e : new HttpError(500, 'Internal error');
     if (!(e instanceof HttpError)) console.error(e);
-    return Response.json({ error: err.message, code: err.code }, { status: err.status, headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ error: err.message, code: err.code }, { status: err.status, headers: SECURITY_HEADERS });
   }
 }

@@ -45,6 +45,15 @@ export function logItem(v: any) {
   };
 }
 
+/** Community metadata: a small plain object (not a list, not a blob). */
+function tags(v: any) {
+  if (v?.tags === undefined || v.tags === null) return {};
+  if (typeof v.tags !== 'object' || Array.isArray(v.tags) || JSON.stringify(v.tags).length > 4096) {
+    throw new HttpError(400, 'Invalid or oversized tags');
+  }
+  return { tags: v.tags };
+}
+
 export function food(v: any) {
   const totalWeight = num(v?.totalWeight);
   const amount = num(v?.price?.amount);
@@ -67,7 +76,7 @@ export function food(v: any) {
     source: v?.source === 'api' ? 'api' : 'manual',
     ...(v?.openFoodFactsId ? { openFoodFactsId: str(v.openFoodFactsId) } : {}),
     // Room for community metadata (vegan, origin, CO₂ …) without migrations.
-    ...(v?.tags && typeof v.tags === 'object' ? { tags: v.tags } : {}),
+    ...tags(v),
   };
 }
 
