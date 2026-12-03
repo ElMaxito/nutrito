@@ -131,6 +131,27 @@ With Cloudflare Access, create a **Service Auth** token (Zero Trust â†’ Access â
 action *Service Auth* for it, set `SERVICE_TOKEN_OWNER` and send the `CF-Access-Client-Id` and
 `CF-Access-Client-Secret` headers.
 
+### Remote MCP Server (`/mcp`)
+
+Every deployment exposes a Streamable HTTP **MCP (Model Context Protocol)** server at `POST /mcp` using the same
+Bearer token (or Cloudflare Access service token) authentication:
+
+```json
+{
+  "mcpServers": {
+    "nutrito": {
+      "url": "https://nutrito.<your-subdomain>.workers.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer ntr_..."
+      }
+    }
+  }
+}
+```
+
+Exposed tools: `get_day_summary`, `search_foods`, `list_meals`, `log_food`, `log_meal`, `add_food`, `get_progress`, `log_weight`.
+Each token acts only on its own user's diary, goals, and weight log while sharing the household food catalog and shared meals.
+
 ### Endpoints
 
 All paths are below `/api`. Timestamps are milliseconds, days are local `YYYY-MM-DD`, and nutrition values are per 100 g.

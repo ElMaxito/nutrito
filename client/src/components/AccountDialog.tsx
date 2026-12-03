@@ -138,8 +138,19 @@ function Tokens() {
     }
   }
 
+  const mcpUrl = `${window.location.origin}/mcp`;
+
   return (
     <Section title={t('account.tokensTitle')} hint={t('account.tokensHint')}>
+      <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+        <span className="min-w-0">
+          <span className="block font-medium text-foreground">{t('account.mcpLabel')}</span>
+          <code className="block truncate text-muted-foreground">{mcpUrl}</code>
+        </span>
+        <Button type="button" variant="outline" size="sm" className="flex-none" onClick={() => copy(mcpUrl, t('account.mcpLabel'))}>
+          <Copy /> {t('account.copy')}
+        </Button>
+      </div>
       <form onSubmit={create} className="flex gap-2">
         <Input aria-label="Token name" placeholder={t('account.tokenPlaceholder')} required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         <Button type="submit" disabled={busy}>{busy ? t('account.creating') : t('account.create')}</Button>
