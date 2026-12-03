@@ -127,7 +127,6 @@ function MealCard({
               </span>
             )}
           </div>
-          {meal.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{meal.description}</p>}
         </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -155,28 +154,31 @@ function MealCard({
       </div>
 
       {open && (
-        <ul className="mt-2.5 divide-y divide-gray-200/70 rounded-lg bg-[#f7f9f8] px-3 text-[13px]">
-          {meal.foods.map(({ food, quantity }, i) => (
-            <li key={i} className="flex justify-between gap-2 py-2">
-              <span className="truncate">{food.name}</span>
-              <span className="whitespace-nowrap text-muted-foreground tabular-nums">
-                {round(quantity, 1)} {food.servingUnit} · {Math.round(nutritionFor(food, quantity).calories)} kcal
-              </span>
-            </li>
-          ))}
-          {proteinPerCost > 0 && (
-            <li className="flex justify-between gap-2 py-2 text-emerald-800">
-              <span>Protein per {currencySymbol(meal.totalCost.currency)}</span>
-              <span className="font-semibold tabular-nums">{proteinPerCost} g</span>
-            </li>
-          )}
-          {proteinPct > 0 && (
-            <li className="flex justify-between gap-2 py-2 text-emerald-800">
-              <span>Kcal from protein</span>
-              <span className="font-semibold tabular-nums">{proteinPct}%</span>
-            </li>
-          )}
-        </ul>
+        <div className="mt-2.5 space-y-2">
+          {meal.description && <p className="text-sm text-muted-foreground">{meal.description}</p>}
+          <ul className="divide-y divide-gray-200/70 rounded-lg bg-[#f7f9f8] px-3 text-[13px]">
+            {meal.foods.map(({ food, quantity }, i) => (
+              <li key={i} className="flex justify-between gap-2 py-2">
+                <span className="truncate">{food.name}</span>
+                <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                  {round(quantity, 1)} {food.servingUnit} · {Math.round(nutritionFor(food, quantity).calories)} kcal
+                </span>
+              </li>
+            ))}
+            {proteinPerCost > 0 && (
+              <li className="flex justify-between gap-2 py-2 text-emerald-800">
+                <span>Protein per {currencySymbol(meal.totalCost.currency)}</span>
+                <span className="font-semibold tabular-nums">{proteinPerCost} g</span>
+              </li>
+            )}
+            {proteinPct > 0 && (
+              <li className="flex justify-between gap-2 py-2 text-emerald-800">
+                <span>Kcal from protein</span>
+                <span className="font-semibold tabular-nums">{proteinPct}%</span>
+              </li>
+            )}
+          </ul>
+        </div>
       )}
 
       <div className="mt-2.5 flex items-center gap-2">
