@@ -46,7 +46,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <main
         id="main-scroll"
-        className="flex-1 overflow-y-auto overscroll-contain bg-gradient-to-br from-green-50/50 via-blue-50/50 to-green-100/50"
+        className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-gradient-to-br from-green-50/50 via-blue-50/50 to-green-100/50"
       >
         <div className="mx-auto max-w-3xl px-3 pb-6 pt-3 sm:px-6">{children}</div>
       </main>

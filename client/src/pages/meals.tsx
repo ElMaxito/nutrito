@@ -116,7 +116,7 @@ function MealCard({
   const canEdit = meal.isOwner !== false;
 
   return (
-    <div className="rounded-xl border border-gray-100 bg-white px-4 pb-3 pt-3.5 shadow-md">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-gray-100 bg-white px-4 pb-3 pt-3.5 shadow-md">
       <div className="mb-1.5 flex items-start gap-2">
         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -158,8 +158,8 @@ function MealCard({
           {meal.description && <p className="text-sm text-muted-foreground">{meal.description}</p>}
           <ul className="divide-y divide-gray-200/70 rounded-lg bg-[#f7f9f8] px-3 text-[13px]">
             {meal.foods.map(({ food, quantity }, i) => (
-              <li key={i} className="flex justify-between gap-2 py-2">
-                <span className="truncate">{food.name}</span>
+              <li key={i} className="flex min-w-0 justify-between gap-2 py-2">
+                <span className="min-w-0 flex-1 truncate">{food.name}</span>
                 <span className="whitespace-nowrap text-muted-foreground tabular-nums">
                   {round(quantity, 1)} {food.servingUnit} · {Math.round(nutritionFor(food, quantity).calories)} kcal
                 </span>

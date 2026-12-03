@@ -6,6 +6,7 @@ import { AmountInput, parseAmount } from '@/components/AmountInput';
 import { MEAL_LABELS, MEAL_TYPES, type MealType } from '@/data/types';
 import type { MealEntry } from '@/hooks/data';
 import { rescaleItem } from '@/lib/nutrition';
+import { formatPrice } from '@/lib/currency';
 import { round } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MacroPills } from './MacroPills';
@@ -36,7 +37,7 @@ export function EntryEditor({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader className="pr-8 text-left">
           <DialogTitle className="text-xl leading-snug">{item.name}</DialogTitle>
           <DialogDescription>Change the amount, move it or remove it.</DialogDescription>
@@ -46,7 +47,6 @@ export function EntryEditor({
           value={amount}
           onChange={setAmount}
           unit={item.servingUnit}
-          autoFocus
           onSubmit={save}
           presets={[
             { label: '½', value: round(item.servingSize / 2, 1) },
@@ -58,8 +58,8 @@ export function EntryEditor({
 
         <div className="flex items-center justify-between rounded-lg bg-gray-50 p-3">
           <MacroPills calories={preview.calories} protein={preview.protein} carbs={preview.carbs} fat={preview.fat} />
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {preview.price.toFixed(2)} {item.currency}
+          <span className="whitespace-nowrap text-sm font-medium text-gray-700 tabular-nums">
+            {formatPrice(preview.price, item.currency)}
           </span>
         </div>
 
