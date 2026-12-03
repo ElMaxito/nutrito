@@ -12,6 +12,7 @@ import ItemsPage from '@/pages/items';
 import ImportPage from '@/pages/import';
 import LoginPage from '@/pages/login';
 import ShowcasePage from '@/pages/showcase';
+import SelfHostPage from '@/pages/self-host';
 
 // All pages are part of the main bundle: switching tabs never downloads code.
 
@@ -53,6 +54,8 @@ function Gate() {
   if (location === '/showcase' || (showcaseIsHome && (location === '/' || location === '') && !hasExplicitModeParam())) {
     return <ShowcasePage />;
   }
+  // Beginner self-hosting guide: public, no sign-in needed.
+  if (location === '/self-host') return <SelfHostPage />;
 
   if (loading) return <Spinner className="fixed inset-0" />;
   if (!user) return <LoginPage />;
