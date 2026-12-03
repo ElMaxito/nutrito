@@ -1,0 +1,130 @@
+import { memo } from 'react';
+import { BookmarkPlus, ChevronDown, ChevronRight, History, Plus, ScanLine } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { MEAL_LABELS, type MealType } from '@/data/types';
+import type { MealEntry, MealView } from '@/hooks/data';
+import { useLocalState } from '@/lib/useLocalState';
+import { cn } from '@/lib/utils';
+import { FoodRow } from './FoodRow';
+import { MACRO_COLORS } from './MacroPills';
+
+interface Props {
+  meal: MealView;
+  onAdd: (mealType: MealType, mode?: 'search' | 'scan') => void;
+  onEdit: (entry: MealEntry, mealType: MealType) => void;
+  onSaveAsMeal: (mealType: MealType) => void;
+  onPrevious: (mealType: MealType) => void;
+}
+
+export const MealSection = memo(function MealSection({ meal, onAdd, onEdit, onSaveAsMeal, onPrevious }: Props) {
+  const [collapsed, setCollapsed] = useLocalState(`nutrito:collapsed:${meal.mealType}`, false);
+  const hasItems = meal.entries.length > 0;
+  const n = meal.nutrition;
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg" aria-label={MEAL_LABELS[meal.mealType]}>
+      <div className="flex items-center gap-1 py-3 pl-1 pr-3 sm:px-4">
+        <button
+          type="button"
+          onClick={() => setCollapsed(!collapsed)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left sm:gap-3"
+          aria-expanded={!collapsed}
+        >
+          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center text-muted-foreground">
+            {collapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+          </span>
+          <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-3">
+            <span className="text-xl font-semibold leading-tight text-gray-900">{MEAL_LABELS[meal.mealType]}</span>
+            {hasItems && (
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {Math.round(n.calories)} kcal <span className="mx-1">•</span> {meal.cost.toFixed(2)} {meal.currency}
+              </span>
+            )}
+          </span>
+        </button>
+
+        {hasItems && (
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-10 w-10 flex-shrink-0"
+            onClick={() => onSaveAsMeal(meal.mealType)}
+            aria-label={`Save ${MEAL_LABELS[meal.mealType]} as a meal`}
+            title="Save as meal"
+          >
+            <BookmarkPlus className="h-4 w-4" />
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="icon"
+          className="ml-1 h-10 w-10 flex-shrink-0"
+          onClick={() => onPrevious(meal.mealType)}
+          aria-label={`Add a previous meal to ${MEAL_LABELS[meal.mealType]}`}
+          title="Previous meals"
+        >
+          <History className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="ml-1 h-10 w-10 flex-shrink-0"
+          onClick={() => onAdd(meal.mealType)}
+          aria-label={`Add food to ${MEAL_LABELS[meal.mealType]}`}
+        >
+          <Plus className="h-5 w-5" />
+        </Button>
+      </div>
+
+      {!collapsed && (
+        <div className="px-3 pb-3 sm:px-6">
+          {hasItems ? (
+            <>
+              <div className="divide-y divide-gray-100 border-t border-gray-100">
+                {meal.entries.map((entry) => (
+                  <FoodRow key={entry.item.id} item={entry.item} onEdit={() => onEdit(entry, meal.mealType)} />
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-gray-100 pt-2.5 text-xs text-muted-foreground tabular-nums">
+                <Dot color={MACRO_COLORS.protein} label="Protein" value={n.protein} />
+                <Dot color={MACRO_COLORS.carbs} label="Carbs" value={n.carbs} />
+                <Dot color={MACRO_COLORS.fat} label="Fat" value={n.fat} />
+                <Dot color={MACRO_COLORS.fiber} label="Fiber" value={n.fiber} />
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3">
+              <QuickAction icon={Plus} label="Add food" onClick={() => onAdd(meal.mealType)} />
+              <QuickAction icon={ScanLine} label="Scan" onClick={() => onAdd(meal.mealType, 'scan')} />
+              <QuickAction icon={History} label="Previous meals" onClick={() => onPrevious(meal.mealType)} />
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+});
+
+function Dot({ color, label, value }: { color: string; label: string; value: number }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+      {label} <span className="font-medium text-gray-700">{Math.round(value)}g</span>
+    </span>
+  );
+}
+
+function QuickAction({ icon: Icon, label, onClick }: { icon: typeof Plus; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border border-dashed border-gray-300 px-3 py-1.5 text-sm text-gray-600',
+        'transition-colors hover:border-primary hover:text-primary',
+      )}
+    >
+      <Icon className="h-4 w-4" /> {label}
+    </button>
+  );
+}
