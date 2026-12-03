@@ -1,6 +1,7 @@
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { I18nProvider } from '@/lib/i18n';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Spinner } from '@/components/Spinner';
@@ -60,13 +61,15 @@ function Gate() {
 
 export default function App() {
   return (
-    <Router base={routerBase}>
-      <AuthProvider>
-        <ErrorBoundary>
-          <Gate />
-        </ErrorBoundary>
-        <Toaster position="top-center" richColors closeButton={false} visibleToasts={3} offset={72} />
-      </AuthProvider>
-    </Router>
+    <I18nProvider>
+      <Router base={routerBase}>
+        <AuthProvider>
+          <ErrorBoundary>
+            <Gate />
+          </ErrorBoundary>
+          <Toaster position="top-center" richColors closeButton={false} visibleToasts={3} offset={72} />
+        </AuthProvider>
+      </Router>
+    </I18nProvider>
   );
 }

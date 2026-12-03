@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { useUid } from '@/lib/auth';
 import type { DayKey } from '@/lib/dates';
+import { mealLabel, useI18n } from '@/lib/i18n';
 import { peekLive } from '@/lib/liveStore';
 import { foodFromLogItem, makeLogItem, newId, rescaleItem } from '@/lib/nutrition';
 import { reportError } from '@/lib/notify';
@@ -9,11 +10,12 @@ import { deleteEntries, saveEntries } from '@/data/entries';
 import { foodsLiveKey } from '@/data/foods';
 import { saveMeal } from '@/data/meals';
 import { markRecent } from '@/data/recentFoods';
-import { MEAL_LABELS, type Entry, type FoodItem, type LoggedItem, type Meal, type MealType } from '@/data/types';
+import type { Entry, FoodItem, LoggedItem, Meal, MealType } from '@/data/types';
 
 /** All diary mutations, with feedback and undo. Nothing here blocks the UI. */
 export function useDiaryActions() {
   const uid = useUid();
+  const { lang, t } = useI18n();
 
   return useMemo(() => {
     const toEntries = (day: DayKey, mealType: MealType, items: LoggedItem[]): Entry[] => {
@@ -26,23 +28,23 @@ export function useDiaryActions() {
       saveEntries(uid, entries);
       toast.success(message, {
         duration: 4000,
-        action: { label: 'Undo', onClick: () => deleteEntries(uid, day, entries.map((e) => e.id)) },
+        action: { label: t('common.undo'), onClick: () => deleteEntries(uid, day, entries.map((e) => e.id)) },
       });
     };
 
     return {
       addFood(day: DayKey, mealType: MealType, food: FoodItem, grams: number) {
         markRecent(uid, food, grams);
-        add(day, mealType, [makeLogItem(food, grams)], `${food.name} added to ${MEAL_LABELS[mealType]}`);
+        add(day, mealType, [makeLogItem(food, grams)], t('diary.toastAdded', { name: food.name, meal: mealLabel(mealType, lang) }));
       },
 
       addMeal(day: DayKey, mealType: MealType, meal: Meal) {
-        if (!meal.foods.length) return void toast.error(`"${meal.name}" has no ingredients`);
+        if (!meal.foods.length) return void toast.error(t('diary.toastEmptyMeal', { name: meal.name }));
         add(
           day,
           mealType,
           meal.foods.map(({ food, quantity }) => makeLogItem(food, quantity)),
-          `${meal.name} added to ${MEAL_LABELS[mealType]}`,
+          t('diary.toastAdded', { name: meal.name, meal: mealLabel(mealType, lang) }),
         );
       },
 
@@ -52,7 +54,12 @@ export function useDiaryActions() {
           day,
           mealType,
           entries.map((e) => ({ ...e.item, id: newId() })),
-          `Added ${entries.length} item${entries.length === 1 ? '' : 's'} from ${label} to ${MEAL_LABELS[mealType]}`,
+          t('diary.toastPastMeal', {
+            count: entries.length,
+            items: entries.length === 1 ? t('meals.itemSingular') : t('meals.itemPlural'),
+            label,
+            meal: mealLabel(mealType, lang),
+          }),
         );
       },
 
@@ -63,13 +70,13 @@ export function useDiaryActions() {
 
       move(entry: Entry, to: MealType) {
         saveEntries(uid, [{ ...entry, mealType: to, position: Date.now() }]);
-        toast.success(`Moved to ${MEAL_LABELS[to]}`, { duration: 2000 });
+        toast.success(t('diary.toastMoved', { meal: mealLabel(to, lang) }), { duration: 2000 });
       },
 
       remove(entry: Entry) {
         deleteEntries(uid, entry.day, [entry.id]);
-        toast(`Removed ${entry.item.name}`, {
-          action: { label: 'Undo', onClick: () => saveEntries(uid, [entry]) },
+        toast(t('diary.toastRemoved', { name: entry.item.name }), {
+          action: { label: t('common.undo'), onClick: () => saveEntries(uid, [entry]) },
         });
       },
 
@@ -80,9 +87,9 @@ export function useDiaryActions() {
           food: foodFromLogItem(item, catalog.get(item.foodId)),
           quantity: item.servingSize,
         }));
-        saveMeal(uid, { name, foods, shared }).catch((e) => reportError(e, 'Could not save meal'));
-        toast.success(`Saved "${name}" to ${shared ? 'household meals' : 'your meals'}`);
+        saveMeal(uid, { name, foods, shared }).catch((e) => reportError(e, t('diary.saveMealError')));
+        toast.success(shared ? t('diary.toastSavedHousehold', { name }) : t('diary.toastSavedMine', { name }));
       },
     };
-  }, [uid]);
+  }, [uid, lang, t]);
 }

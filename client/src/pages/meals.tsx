@@ -12,13 +12,14 @@ import { MacroPills } from '@/components/diary/MacroPills';
 import { MealEditor } from '@/components/meals/MealEditor';
 import { deleteMeal, saveMeal } from '@/data/meals';
 import { fold } from '@/data/foods';
-import { MEAL_LABELS, MEAL_TYPES, mealForTime, type Meal, type MealType } from '@/data/types';
+import { MEAL_TYPES, mealForTime, type Meal, type MealType } from '@/data/types';
 import { useMeals } from '@/hooks/data';
 import { useDiaryActions } from '@/hooks/useDiaryActions';
 import { useSelectedDay } from '@/hooks/useSelectedDay';
 import { useUid } from '@/lib/auth';
 import { currencySymbol, formatPrice } from '@/lib/currency';
 import { formatDayShort, relativeDayLabel } from '@/lib/dates';
+import { mealLabel, useI18n } from '@/lib/i18n';
 import { background } from '@/lib/notify';
 import { nutritionFor } from '@/lib/nutrition';
 import { round } from '@/lib/format';
@@ -26,6 +27,7 @@ import { cn } from '@/lib/utils';
 
 export default function MealsPage() {
   const uid = useUid();
+  const { t } = useI18n();
   const { meals, ready } = useMeals();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Meal | 'new' | null>(null);
@@ -41,14 +43,14 @@ export default function MealsPage() {
     <div>
       <PageHeader
         icon={UtensilsCrossed}
-        title="Meals"
-        action={<Button onClick={() => setEditing('new')}><Plus /> New meal</Button>}
+        title={t('meals.title')}
+        action={<Button onClick={() => setEditing('new')}><Plus /> {t('meals.new')}</Button>}
       />
 
       {meals.length > 5 && (
         <div className="relative mb-4">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search meals…" className="h-11 bg-white pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('meals.search')} className="h-11 bg-white pl-9" />
         </div>
       )}
 
@@ -57,11 +59,9 @@ export default function MealsPage() {
       ) : meals.length === 0 ? (
         <div className="rounded-xl border-2 border-dashed bg-white/60 p-10 text-center">
           <UtensilsCrossed className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="mb-1 font-medium">No meals yet</p>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Save meals you eat often and add them to your diary with one tap. Tip: the bookmark button on a diary meal saves it here.
-          </p>
-          <Button onClick={() => setEditing('new')}><Plus /> Create a meal</Button>
+          <p className="mb-1 font-medium">{t('meals.emptyTitle')}</p>
+          <p className="mb-4 text-sm text-muted-foreground">{t('meals.emptyText')}</p>
+          <Button onClick={() => setEditing('new')}><Plus /> {t('meals.createFirst')}</Button>
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -80,9 +80,9 @@ export default function MealsPage() {
                     foods: meal.foods,
                     shared: true,
                   }),
-                  'Could not duplicate meal',
+                  t('meals.duplicateError'),
                 );
-                toast.success(`Duplicated "${meal.name}"`);
+                toast.success(t('meals.duplicated', { name: meal.name }));
               }}
               onDelete={() => setDeleting(meal)}
             />
@@ -94,9 +94,9 @@ export default function MealsPage() {
       {adding && <AddToDiaryDialog meal={adding} onClose={() => setAdding(null)} />}
       <ConfirmDialog
         open={deleting !== null}
-        title={`Delete "${deleting?.name}"?`}
-        description="The meal preset is removed. Your diary is not affected."
-        onConfirm={() => deleting && background(deleteMeal(uid, deleting.id), 'Could not delete meal')}
+        title={deleting ? t('meals.deleteTitle', { name: deleting.name }) : ''}
+        description={t('meals.deleteDesc')}
+        onConfirm={() => deleting && background(deleteMeal(uid, deleting.id), t('meals.deleteError'))}
         onClose={() => setDeleting(null)}
       />
     </div>
@@ -108,6 +108,7 @@ function MealCard({
 }: {
   meal: Meal; onAdd: () => void; onEdit: () => void; onDuplicate: () => void; onDelete: () => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const n = meal.totalNutrition;
   const macroKcal = n.protein * 4 + n.carbs * 4 + n.fat * 9;
@@ -123,23 +124,23 @@ function MealCard({
             <h3 className="text-[17px] font-semibold leading-snug text-gray-900">{meal.name}</h3>
             {!meal.shared && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#f1f3f2] px-2 py-0.5 text-[11px] font-medium text-[#44504a]">
-                <Lock className="h-2.5 w-2.5" /> Only me
+                <Lock className="h-2.5 w-2.5" /> {t('meals.onlyMe')}
               </span>
             )}
           </div>
         </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="-mr-2 h-8 w-9" aria-label="More actions">
+            <Button variant="ghost" size="icon" className="-mr-2 h-8 w-9" aria-label={t('meals.moreActions')}>
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {canEdit && <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>}
-            <DropdownMenuItem onClick={onDuplicate}><Copy className="mr-2 h-4 w-4" /> Duplicate</DropdownMenuItem>
+            {canEdit && <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" /> {t('common.edit')}</DropdownMenuItem>}
+            <DropdownMenuItem onClick={onDuplicate}><Copy className="mr-2 h-4 w-4" /> {t('common.duplicate')}</DropdownMenuItem>
             {canEdit && (
               <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
-                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                <Trash2 className="mr-2 h-4 w-4" /> {t('common.delete')}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -167,13 +168,13 @@ function MealCard({
             ))}
             {proteinPerCost > 0 && (
               <li className="flex justify-between gap-2 py-2 text-emerald-800">
-                <span>Protein per {currencySymbol(meal.totalCost.currency)}</span>
+                <span>{t('meals.proteinPerCurrency', { symbol: currencySymbol(meal.totalCost.currency) })}</span>
                 <span className="font-semibold tabular-nums">{proteinPerCost} g</span>
               </li>
             )}
             {proteinPct > 0 && (
               <li className="flex justify-between gap-2 py-2 text-emerald-800">
-                <span>Kcal from protein</span>
+                <span>{t('meals.kcalFromProtein')}</span>
                 <span className="font-semibold tabular-nums">{proteinPct}%</span>
               </li>
             )}
@@ -183,11 +184,11 @@ function MealCard({
 
       <div className="mt-2.5 flex items-center gap-2">
         <button type="button" onClick={() => setOpen(!open)} className="flex min-h-9 items-center gap-1 text-sm text-muted-foreground">
-          {meal.foods.length} item{meal.foods.length === 1 ? '' : 's'}
+          {meal.foods.length} {meal.foods.length === 1 ? t('meals.itemSingular') : t('meals.itemPlural')}
           <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
         </button>
         <Button className="ml-auto" size="sm" onClick={onAdd}>
-          <CalendarPlus /> Add to diary
+          <CalendarPlus /> {t('meals.addToDiary')}
         </Button>
       </div>
     </div>
@@ -195,19 +196,18 @@ function MealCard({
 }
 
 function AddToDiaryDialog({ meal, onClose }: { meal: Meal; onClose: () => void }) {
+  const { lang, t } = useI18n();
   const day = useSelectedDay();
   const actions = useDiaryActions();
   const [mealType, setMealType] = useState<MealType>(mealForTime());
-  const dayLabel = relativeDayLabel(day) ?? formatDayShort(day);
+  const dayLabel = relativeDayLabel(day, undefined, lang) ?? formatDayShort(day);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader className="text-left">
-          <DialogTitle>Add “{meal.name}”</DialogTitle>
-          <DialogDescription>
-            To your diary for <span className="font-medium text-foreground">{dayLabel}</span>. Change the day on the Diary tab.
-          </DialogDescription>
+          <DialogTitle>{t('meals.addDialogTitle', { name: meal.name })}</DialogTitle>
+          <DialogDescription>{t('meals.addDialogDesc', { day: dayLabel })}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-2">
           {MEAL_TYPES.map((m) => (
@@ -220,7 +220,7 @@ function AddToDiaryDialog({ meal, onClose }: { meal: Meal; onClose: () => void }
                 m === mealType ? 'border-primary bg-primary/10 font-medium text-primary' : 'hover:bg-gray-50',
               )}
             >
-              {MEAL_LABELS[m]}
+              {mealLabel(m, lang)}
             </button>
           ))}
         </div>
@@ -231,7 +231,7 @@ function AddToDiaryDialog({ meal, onClose }: { meal: Meal; onClose: () => void }
             onClose();
           }}
         >
-          Add to {MEAL_LABELS[mealType]}
+          {t('meals.addToMealBtn', { meal: mealLabel(mealType, lang) })}
         </Button>
       </DialogContent>
     </Dialog>

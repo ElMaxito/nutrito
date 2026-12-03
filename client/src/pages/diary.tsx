@@ -11,7 +11,7 @@ import { FoodPicker } from '@/components/food/FoodPicker';
 import { PreviousMealsDialog } from '@/components/diary/PreviousMeals';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { MEAL_LABELS, MEAL_TYPES, type MealType } from '@/data/types';
+import { MEAL_TYPES, type MealType } from '@/data/types';
 import { useDay, useFoods, useGoal, type MealEntry } from '@/hooks/data';
 import { useDiaryActions } from '@/hooks/useDiaryActions';
 import { setSelectedDay, useSelectedDay } from '@/hooks/useSelectedDay';
@@ -19,11 +19,13 @@ import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { addDays, daysBetween, formatDayShort, weekdayShort } from '@/lib/dates';
 import { createVeganStarterPack } from '@/lib/demoSeed';
+import { mealLabel, useI18n } from '@/lib/i18n';
 import { invalidate, resetLive } from '@/lib/liveStore';
 import { reportError } from '@/lib/notify';
 import { useSwipe } from '@/lib/useSwipe';
 
 export default function DiaryPage() {
+  const { lang, t } = useI18n();
   const day = useSelectedDay();
   const { view, ready } = useDay(day);
   const { foods, ready: foodsReady } = useFoods();
@@ -54,13 +56,13 @@ export default function DiaryPage() {
   const loadStarter = async () => {
     setLoadingStarter(true);
     try {
-      const pack = createVeganStarterPack();
+      const pack = createVeganStarterPack(Date.now(), lang);
       await post('/import', { foods: pack.foods, meals: pack.meals });
       resetLive();
       invalidate(() => true);
-      toast.success(`Loaded ${pack.foods.length} plant staples & ${pack.meals.length} high-protein meals`);
+      toast.success(t('menu.starterLoaded', { foods: pack.foods.length, meals: pack.meals.length }));
     } catch (e) {
-      reportError(e, 'Could not load starter pack');
+      reportError(e, t('menu.starterFailed'));
     } finally {
       setLoadingStarter(false);
     }
@@ -76,22 +78,20 @@ export default function DiaryPage() {
 
       {isFreshEmpty && (
         <div className="mt-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
-          <div className="font-semibold text-gray-900">Ready to track? Start in one tap</div>
+          <div className="font-semibold text-gray-900">{t('diary.quickStartTitle')}</div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {user?.authMode === 'local'
-              ? 'Everything saves locally in your browser (no account needed). Load our vegan 2g/kg starter foods & meals, import an existing JSON backup, or tap + on any meal below.'
-              : 'Your catalog is empty. Load our vegan 2g/kg starter pack, import a JSON backup, or tap + on any meal below to scan a barcode.'}
+            {user?.authMode === 'local' ? t('diary.quickStartLocal') : t('diary.quickStartRemote')}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" onClick={loadStarter} disabled={loadingStarter}>
               <Sparkles className="h-4 w-4" />
-              {loadingStarter ? 'Loading…' : 'Load vegan 2g/kg starter pack'}
+              {loadingStarter ? t('diary.loading') : t('menu.loadStarter')}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setLocation('/import')}>
-              <Upload className="h-4 w-4" /> Import backup
+              <Upload className="h-4 w-4" /> {t('menu.importBackup')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setLocation('/stats')}>
-              <Target className="h-4 w-4" /> Set 2g/kg goal
+              <Target className="h-4 w-4" /> {t('diary.setGoal')}
             </Button>
           </div>
         </div>
@@ -141,7 +141,7 @@ export default function DiaryPage() {
           onClose={() => setPrevious(null)}
           onPick={(meal) => {
             const ago = daysBetween(meal.day, day);
-            const label = ago === 1 ? 'yesterday' : ago < 7 ? weekdayShort(meal.day) : formatDayShort(meal.day);
+            const label = ago === 1 ? t('date.yesterday').toLowerCase() : ago < 7 ? weekdayShort(meal.day, lang) : formatDayShort(meal.day);
             actions.addPastMeal(day, previous, meal.entries, label);
             setPrevious(null);
           }}
@@ -150,7 +150,7 @@ export default function DiaryPage() {
 
       <SaveMealDialog
         open={saving !== null}
-        defaultName={saving ? `${MEAL_LABELS[saving]} ${formatDayShort(day)}` : ''}
+        defaultName={saving ? `${mealLabel(saving, lang)} ${formatDayShort(day)}` : ''}
         itemCount={saving ? view.meals[saving].entries.length : 0}
         onClose={() => setSaving(null)}
         onSave={(name, shared) => saving && actions.saveAsMeal(name, view.meals[saving].entries, shared)}

@@ -3,11 +3,12 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AmountInput, parseAmount } from '@/components/AmountInput';
-import { MEAL_LABELS, MEAL_TYPES, type MealType } from '@/data/types';
+import { MEAL_TYPES, type MealType } from '@/data/types';
 import type { MealEntry } from '@/hooks/data';
 import { rescaleItem } from '@/lib/nutrition';
 import { formatPrice } from '@/lib/currency';
 import { round } from '@/lib/format';
+import { mealLabel, useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { MacroPills } from './MacroPills';
 
@@ -21,6 +22,7 @@ export function EntryEditor({
   onMove: (entry: MealEntry, to: MealType) => void;
   onDelete: (entry: MealEntry) => void;
 }) {
+  const { lang, t } = useI18n();
   const [amount, setAmount] = useState('');
   useEffect(() => {
     if (entry) setAmount(String(round(entry.item.servingSize, 1)));
@@ -40,7 +42,7 @@ export function EntryEditor({
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader className="pr-8 text-left">
           <DialogTitle className="text-xl leading-snug">{item.name}</DialogTitle>
-          <DialogDescription>Change the amount, move it or remove it.</DialogDescription>
+          <DialogDescription>{t('entry.desc')}</DialogDescription>
         </DialogHeader>
 
         <AmountInput
@@ -64,7 +66,7 @@ export function EntryEditor({
         </div>
 
         <div>
-          <p className="mb-1.5 text-sm font-medium text-muted-foreground">Meal</p>
+          <p className="mb-1.5 text-sm font-medium text-muted-foreground">{t('entry.mealLabel')}</p>
           <div className="grid grid-cols-4 gap-1.5">
             {MEAL_TYPES.map((m) => (
               <button
@@ -80,7 +82,7 @@ export function EntryEditor({
                   m === mealType ? 'border-primary bg-primary/10 font-medium text-primary' : 'hover:bg-gray-50',
                 )}
               >
-                {MEAL_LABELS[m]}
+                {mealLabel(m, lang)}
               </button>
             ))}
           </div>
@@ -95,10 +97,10 @@ export function EntryEditor({
               onClose();
             }}
           >
-            <Trash2 /> Delete
+            <Trash2 /> {t('common.delete')}
           </Button>
           <Button className="h-12 flex-1 text-base" onClick={save} disabled={grams <= 0}>
-            Save
+            {t('common.save')}
           </Button>
         </div>
       </DialogContent>

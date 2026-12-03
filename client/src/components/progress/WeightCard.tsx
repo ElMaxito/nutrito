@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { addWeight, deleteWeight } from '@/data/weight';
 import { useGoal, useWeights } from '@/hooks/data';
 import { useUid } from '@/lib/auth';
+import { dateLocale, useI18n } from '@/lib/i18n';
 import { background } from '@/lib/notify';
 import { num } from '@/lib/nutrition';
 import { round } from '@/lib/format';
@@ -16,6 +17,8 @@ import { ChartTooltip } from './ChartTooltip';
 const LINE = '#2c7a7b';
 
 export function WeightCard() {
+  const { lang, t } = useI18n();
+  const locale = dateLocale(lang);
   const uid = useUid();
   const { logs } = useWeights(90);
   const { effective } = useGoal();
@@ -31,21 +34,21 @@ export function WeightCard() {
   return (
     <section className="rounded-xl border border-gray-100 bg-white p-4 shadow-md">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-semibold"><Scale className="h-5 w-5 text-primary" /> Weight</h2>
-        <Button variant="outline" size="sm" onClick={() => setAdding(true)}><Plus /> Log</Button>
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><Scale className="h-5 w-5 text-primary" /> {t('weight.title')}</h2>
+        <Button variant="outline" size="sm" onClick={() => setAdding(true)}><Plus /> {t('weight.logBtn')}</Button>
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center">
-        <Tile label="Current" value={current ? `${round(current, 1)} kg` : '–'} />
+        <Tile label={t('weight.current')} value={current ? `${round(current, 1)} kg` : '–'} />
         <Tile
-          label="4 weeks"
+          label={t('weight.fourWeeks')}
           value={current && monthAgo ? `${current - monthAgo > 0 ? '+' : ''}${round(current - monthAgo, 1)} kg` : '–'}
         />
-        <Tile label="To target" value={current && target ? `${round(Math.abs(current - target), 1)} kg` : target ? `${target} kg` : '–'} />
+        <Tile label={t('weight.toTarget')} value={current && target ? `${round(Math.abs(current - target), 1)} kg` : target ? `${target} kg` : '–'} />
       </div>
 
       {data.length > 1 && (
-        <div className="mt-4 h-40" aria-label="Weight over time">
+        <div className="mt-4 h-40" aria-label={t('weight.chartAria')}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="#eef0f2" />
@@ -54,7 +57,7 @@ export function WeightCard() {
                 type="number"
                 scale="time"
                 domain={['dataMin', 'dataMax']}
-                tickFormatter={(t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                tickFormatter={(ts) => new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
                 tick={{ fontSize: 11, fill: '#6b7280' }}
                 axisLine={false}
                 tickLine={false}
@@ -73,8 +76,8 @@ export function WeightCard() {
                 content={({ active, payload }) =>
                   active && payload?.[0] ? (
                     <ChartTooltip
-                      title={new Date(payload[0].payload.t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
-                      rows={[{ label: 'Weight', value: `${round(payload[0].payload.weight, 1)} kg`, color: LINE }]}
+                      title={new Date(payload[0].payload.t).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })}
+                      rows={[{ label: t('weight.title'), value: `${round(payload[0].payload.weight, 1)} kg`, color: LINE }]}
                     />
                   ) : null
                 }
@@ -90,15 +93,15 @@ export function WeightCard() {
           {logs.slice(0, 5).map((l) => (
             <li key={l.id} className="flex items-center justify-between py-1.5">
               <span className="text-muted-foreground">
-                {new Date(l.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                {new Date(l.date).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })}
               </span>
               <span className="flex items-center gap-2">
                 <span className="font-medium tabular-nums">{round(l.weight, 1)} kg</span>
                 <button
                   type="button"
                   className="rounded p-1.5 text-muted-foreground hover:bg-red-50 hover:text-destructive"
-                  onClick={() => background(deleteWeight(uid, l.id), 'Could not delete entry')}
-                  aria-label="Delete entry"
+                  onClick={() => background(deleteWeight(uid, l.id), t('weight.deleteError'))}
+                  aria-label={t('weight.deleteAria')}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -123,6 +126,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 function LogWeightDialog({ last, onClose }: { last?: number; onClose: () => void }) {
+  const { t } = useI18n();
   const uid = useUid();
   const [weight, setWeight] = useState(last ? String(round(last, 1)) : '');
   const [date, setDate] = useState(() => {
@@ -133,16 +137,16 @@ function LogWeightDialog({ last, onClose }: { last?: number; onClose: () => void
   const value = num(weight.replace(',', '.'));
   const save = () => {
     if (value <= 0) return;
-    background(addWeight(uid, value, new Date(date)), 'Could not save weight');
-    toast.success(`Logged ${round(value, 1)} kg`);
+    background(addWeight(uid, value, new Date(date)), t('weight.saveError'));
+    toast.success(t('weight.loggedToast', { kg: round(value, 1) }));
     onClose();
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader className="text-left">
-          <DialogTitle>Log weight</DialogTitle>
-          <DialogDescription>Weigh yourself at the same time of day for the most useful trend.</DialogDescription>
+          <DialogTitle>{t('weight.dialogTitle')}</DialogTitle>
+          <DialogDescription>{t('weight.dialogDesc')}</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2">
           <Input
@@ -151,13 +155,12 @@ function LogWeightDialog({ last, onClose }: { last?: number; onClose: () => void
             onChange={(e) => setWeight(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && save()}
             className="h-12 w-32 text-center text-xl font-semibold"
-            autoFocus
             onFocus={(e) => e.target.select()}
           />
           <span className="text-lg text-muted-foreground">kg</span>
         </div>
         <Input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} className="h-11" />
-        <Button className="h-12 text-base" onClick={save} disabled={value <= 0}>Save</Button>
+        <Button className="h-12 text-base" onClick={save} disabled={value <= 0}>{t('common.save')}</Button>
       </DialogContent>
     </Dialog>
   );

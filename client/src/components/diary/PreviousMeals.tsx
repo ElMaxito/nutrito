@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { History, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { buildDayView } from '@/data/dayView';
-import { MEAL_LABELS, MEAL_TYPES, type Entry, type MealType } from '@/data/types';
+import { MEAL_TYPES, type Entry, type MealType } from '@/data/types';
 import { useRange } from '@/hooks/data';
+import { formatPrice } from '@/lib/currency';
 import { addDays, daysBetween, formatDayShort, weekdayShort, type DayKey } from '@/lib/dates';
+import { mealLabel, translate, useI18n, type Lang } from '@/lib/i18n';
 import { sumItems } from '@/lib/nutrition';
 import { cn } from '@/lib/utils';
 import { MacroPills } from './MacroPills';
@@ -43,11 +45,11 @@ export function pastMeals(entries: Entry[], before: DayKey): PastMeal[] {
   return [...seen.values()];
 }
 
-const dayLabel = (day: DayKey, today: DayKey) => {
+const dayLabel = (day: DayKey, today: DayKey, lang: Lang) => {
   const ago = daysBetween(day, today);
-  if (ago === 1) return 'Yesterday';
-  if (ago < 7) return `${weekdayShort(day)} · ${ago} days ago`;
-  return `${weekdayShort(day)} ${formatDayShort(day)}`;
+  if (ago === 1) return translate(lang, 'date.yesterday');
+  if (ago < 7) return `${weekdayShort(day, lang)} · ${translate(lang, 'date.daysAgo', { n: ago })}`;
+  return `${weekdayShort(day, lang)} ${formatDayShort(day)}`;
 };
 
 /** Pick a complete meal from the last two weeks and add it with one tap. */
@@ -59,20 +61,22 @@ export function PreviousMealsDialog({
   onPick: (meal: PastMeal) => void;
   onClose: () => void;
 }) {
+  const { lang, t } = useI18n();
   const { data, ready } = useRange(addDays(day, -LOOKBACK_DAYS), addDays(day, -1));
   const [anyMeal, setAnyMeal] = useState(false);
   const all = useMemo(() => pastMeals(data ?? [], day), [data, day]);
   const same = all.filter((m) => m.mealType === mealType);
   const shown = anyMeal || same.length === 0 ? all : same;
+  const targetName = mealLabel(mealType, lang);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-xl">
         <DialogHeader className="pr-8 text-left">
           <DialogTitle className="flex items-center gap-2">
-            <History className="h-5 w-5 text-primary" /> Add to {MEAL_LABELS[mealType]}
+            <History className="h-5 w-5 text-primary" /> {t('prevMeals.title', { meal: targetName })}
           </DialogTitle>
-          <DialogDescription>Tap a meal from the last two weeks to add all of it.</DialogDescription>
+          <DialogDescription>{t('prevMeals.desc')}</DialogDescription>
         </DialogHeader>
 
         {same.length > 0 && same.length < all.length && (
@@ -87,7 +91,7 @@ export function PreviousMealsDialog({
                   anyMeal === any ? 'bg-primary text-primary-foreground' : 'bg-muted text-gray-700',
                 )}
               >
-                {any ? 'All meals' : `Only ${MEAL_LABELS[mealType].toLowerCase()}`}
+                {any ? t('prevMeals.all') : t('prevMeals.only', { meal: lang === 'de' ? targetName : targetName.toLowerCase() })}
               </button>
             ))}
           </div>
@@ -97,7 +101,7 @@ export function PreviousMealsDialog({
           {!ready ? (
             <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
           ) : shown.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">Nothing logged in the last {LOOKBACK_DAYS} days.</p>
+            <p className="py-10 text-center text-sm text-muted-foreground">{t('prevMeals.empty', { days: LOOKBACK_DAYS })}</p>
           ) : (
             <ul className="space-y-2">
               {shown.map((meal) => {
@@ -111,12 +115,12 @@ export function PreviousMealsDialog({
                     >
                       <div className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
                         <span>
-                          {dayLabel(meal.day, day)}
-                          {(anyMeal || meal.mealType !== mealType) && ` · ${MEAL_LABELS[meal.mealType]}`}
+                          {dayLabel(meal.day, day, lang)}
+                          {(anyMeal || meal.mealType !== mealType) && ` · ${mealLabel(meal.mealType, lang)}`}
                         </span>
                         {meal.times > 1 && (
                           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                            {meal.times}× in {LOOKBACK_DAYS} days
+                            {t('prevMeals.timesIn', { times: meal.times, days: LOOKBACK_DAYS })}
                           </span>
                         )}
                       </div>
@@ -126,7 +130,7 @@ export function PreviousMealsDialog({
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <MacroPills calories={nutrition.calories} protein={nutrition.protein} carbs={nutrition.carbs} fat={nutrition.fat} size="sm" />
                         <span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-                          {cost.toFixed(2)} {meal.entries[0].item.currency}
+                          {formatPrice(cost, meal.entries[0].item.currency)}
                         </span>
                       </div>
                     </button>

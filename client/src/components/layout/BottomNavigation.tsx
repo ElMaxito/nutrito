@@ -1,20 +1,22 @@
 import { Link, useLocation } from 'wouter';
 import { BarChart2, CalendarDays, Package, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-const items: Array<{ name: string; href: string; icon: LucideIcon }> = [
-  { name: 'Diary', href: '/diary', icon: CalendarDays },
-  { name: 'Progress', href: '/stats', icon: BarChart2 },
-  { name: 'Meals', href: '/meals', icon: UtensilsCrossed },
-  { name: 'Items', href: '/food', icon: Package },
+const items: Array<{ key: TranslationKey; href: string; icon: LucideIcon }> = [
+  { key: 'nav.diary', href: '/diary', icon: CalendarDays },
+  { key: 'nav.progress', href: '/stats', icon: BarChart2 },
+  { key: 'nav.meals', href: '/meals', icon: UtensilsCrossed },
+  { key: 'nav.items', href: '/food', icon: Package },
 ];
 
 export function BottomNavigation() {
   const [location] = useLocation();
+  const { t } = useI18n();
   return (
     <nav className="z-40 flex-none border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid h-16 max-w-3xl grid-cols-4">
-        {items.map(({ name, href, icon: Icon }) => {
+        {items.map(({ key, href, icon: Icon }) => {
           const active = location === href;
           return (
             <Link
@@ -30,7 +32,7 @@ export function BottomNavigation() {
               }}
             >
               <Icon className="h-6 w-6" />
-              {name}
+              {t(key)}
             </Link>
           );
         })}

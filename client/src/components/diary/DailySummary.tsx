@@ -1,5 +1,7 @@
 import { memo } from 'react';
 import type { NutritionTotals } from '@/data/types';
+import { formatPrice } from '@/lib/currency';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { MACRO_COLORS } from './MacroPills';
 
@@ -29,24 +31,25 @@ export const DailySummary = memo(function DailySummary({
   currency: string;
   goals: Goals;
 }) {
+  const { t } = useI18n();
   const consumed = Math.round(nutrition.calories);
   const remaining = Math.round(goals.calories - nutrition.calories);
   const over = remaining < 0;
   const offset = HALF - (HALF * pct(consumed, goals.calories)) / 100;
 
   const macros = [
-    { name: 'Protein', value: nutrition.protein, goal: goals.protein, color: MACRO_COLORS.protein },
-    { name: 'Carbs', value: nutrition.carbs, goal: goals.carbs, color: MACRO_COLORS.carbs },
-    { name: 'Fat', value: nutrition.fat, goal: goals.fat, color: MACRO_COLORS.fat },
+    { name: t('macro.protein'), value: nutrition.protein, goal: goals.protein, color: MACRO_COLORS.protein },
+    { name: t('macro.carbs'), value: nutrition.carbs, goal: goals.carbs, color: MACRO_COLORS.carbs },
+    { name: t('macro.fat'), value: nutrition.fat, goal: goals.fat, color: MACRO_COLORS.fat },
   ];
   const others = [
-    { label: 'Fiber', value: `${Math.round(nutrition.fiber)}g`, hint: `Goal ${goals.fiber}g` },
-    { label: 'Sugar', value: `${Math.round(nutrition.sugar)}g` },
-    { label: 'Cost', value: `${cost.toFixed(2)} ${currency}` },
+    { id: 'fiber', label: t('macro.fiber'), value: `${Math.round(nutrition.fiber)}g`, hint: t('summary.goalHint', { n: goals.fiber }) },
+    { id: 'sugar', label: t('macro.sugar'), value: `${Math.round(nutrition.sugar)}g` },
+    { id: 'cost', label: t('macro.cost'), value: formatPrice(cost, currency) },
   ];
 
   return (
-    <section className="relative isolate overflow-hidden rounded-xl shadow-xl" aria-label="Daily summary">
+    <section className="relative isolate overflow-hidden rounded-xl shadow-xl" aria-label={t('summary.aria')}>
       {/* Decorative background: pre-blurred image + tint (cheaper than backdrop-filter) */}
       <img
         src="/foodsbg.jpg"
@@ -61,7 +64,7 @@ export const DailySummary = memo(function DailySummary({
         <div className="flex w-[84px] flex-shrink-0 flex-col gap-2.5 sm:w-[96px]">
           {macros.map((m) => (
             <div key={m.name} className="rounded-md border border-white/20 p-1.5 shadow-sm" style={{ background: m.color }}>
-              <div className="text-sm font-medium text-white" style={textShadow}>{m.name}</div>
+              <div className="truncate text-sm font-medium text-white" style={textShadow}>{m.name}</div>
               <div className="mb-1 text-base leading-tight text-white tabular-nums" style={textShadow}>
                 {Math.round(m.value)}/{Math.round(m.goal)}g
               </div>
@@ -81,7 +84,7 @@ export const DailySummary = memo(function DailySummary({
               className="absolute inset-0 h-full w-full overflow-visible"
               viewBox={`0 0 ${W} ${H}`}
               role="img"
-              aria-label={`${consumed} of ${goals.calories} kcal`}
+              aria-label={t('summary.ofKcal', { consumed, goal: goals.calories })}
             >
               <path d={ARC} fill="none" stroke="#f3f4f6" strokeWidth={STROKE} strokeLinecap="round" />
               <path
@@ -106,7 +109,7 @@ export const DailySummary = memo(function DailySummary({
                 fill={over ? '#dc2626' : '#4b5563'}
                 fontWeight={over ? 600 : 400}
               >
-                {over ? `${-remaining} over` : `${remaining} remaining`}
+                {over ? t('summary.over', { n: -remaining }) : t('summary.remaining', { n: remaining })}
               </text>
             </svg>
           </div>
@@ -114,9 +117,9 @@ export const DailySummary = memo(function DailySummary({
 
         <div className="flex w-[84px] flex-shrink-0 flex-col gap-1.5 sm:w-[96px]">
           {others.map((o) => (
-            <div key={o.label} title={o.hint} className="rounded-md border border-white/20 bg-white/75 p-1.5 text-center shadow-sm">
-              <p className="text-sm font-medium text-gray-700">{o.label}</p>
-              <p className={cn('font-medium leading-tight text-gray-800 tabular-nums', o.label === 'Cost' ? 'text-sm' : 'text-base')}>
+            <div key={o.id} title={o.hint} className="rounded-md border border-white/20 bg-white/75 p-1.5 text-center shadow-sm">
+              <p className="truncate text-sm font-medium text-gray-700">{o.label}</p>
+              <p className={cn('font-medium leading-tight text-gray-800 tabular-nums', o.id === 'cost' ? 'text-sm' : 'text-base')}>
                 {o.value}
               </p>
             </div>

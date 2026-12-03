@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export const MACRO_COLORS = {
@@ -37,23 +38,24 @@ export function MacroPills({
   className?: string;
   size?: 'sm' | 'md';
 }) {
+  const { t } = useI18n();
   const s = size === 'sm' ? 'text-[13px] px-1.5 leading-6' : '';
   return (
     <div className={cn('flex flex-wrap items-center', size === 'sm' ? 'gap-1' : 'gap-1.5', className)}>
       <span className={cn(pill, s, 'whitespace-nowrap border border-gray-300 bg-gray-50 text-gray-700')}>
         {Math.round(calories)} kcal
       </span>
-      <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.protein, ...shadow }} title="Protein">
+      <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.protein, ...shadow }} title={t('macro.protein')}>
         {Math.round(protein)}g
       </span>
-      <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.carbs, ...shadow }} title="Carbs">
+      <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.carbs, ...shadow }} title={t('macro.carbs')}>
         {Math.round(carbs)}g
       </span>
-      <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.fat, ...shadow }} title="Fat">
+      <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.fat, ...shadow }} title={t('macro.fat')}>
         {Math.round(fat)}g
       </span>
       {fiber !== undefined && (
-        <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.fiber, ...shadow }} title="Fiber">
+        <span className={cn(pill, s, 'whitespace-nowrap text-white')} style={{ background: MACRO_COLORS.fiber, ...shadow }} title={t('macro.fiber')}>
           {Math.round(fiber)}g
         </span>
       )}

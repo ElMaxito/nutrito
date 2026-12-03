@@ -7,36 +7,38 @@ import { MACRO_COLORS } from '@/components/diary/MacroPills';
 import { saveGoal } from '@/data/goals';
 import { useGoal } from '@/hooks/data';
 import { useUid } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { caloriesFromMacros, num } from '@/lib/nutrition';
 import { background } from '@/lib/notify';
 import { toast } from 'sonner';
 
 export function GoalsCard() {
+  const { t } = useI18n();
   const { effective: g, isDefault } = useGoal();
   const [editing, setEditing] = useState(false);
   const items = [
-    { label: 'Protein', value: g.protein, color: MACRO_COLORS.protein },
-    { label: 'Carbs', value: g.carbs, color: MACRO_COLORS.carbs },
-    { label: 'Fat', value: g.fat, color: MACRO_COLORS.fat },
-    { label: 'Fiber', value: g.fiber, color: MACRO_COLORS.fiber },
+    { label: t('macro.protein'), value: g.protein, color: MACRO_COLORS.protein },
+    { label: t('macro.carbs'), value: g.carbs, color: MACRO_COLORS.carbs },
+    { label: t('macro.fat'), value: g.fat, color: MACRO_COLORS.fat },
+    { label: t('macro.fiber'), value: g.fiber, color: MACRO_COLORS.fiber },
   ];
   return (
     <section className="rounded-xl border border-gray-100 bg-white p-4 shadow-md">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-semibold"><Target className="h-5 w-5 text-primary" /> Daily goals</h2>
-        <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil /> Edit</Button>
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><Target className="h-5 w-5 text-primary" /> {t('goals.title')}</h2>
+        <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil /> {t('common.edit')}</Button>
       </div>
       {isDefault && (
-        <p className="mb-3 rounded-md bg-amber-50 p-2 text-sm text-amber-800">You haven't set goals yet – these are defaults.</p>
+        <p className="mb-3 rounded-md bg-amber-50 p-2 text-sm text-amber-800">{t('goals.defaultHint')}</p>
       )}
       <div className="flex items-baseline gap-1.5">
         <span className="text-3xl font-bold tabular-nums">{Math.round(g.calories)}</span>
-        <span className="text-muted-foreground">kcal per day</span>
+        <span className="text-muted-foreground">{t('goals.kcalPerDay')}</span>
       </div>
       <div className="mt-3 grid grid-cols-4 gap-2">
         {items.map((i) => (
           <div key={i.label} className="rounded-lg border p-2 text-center" style={{ borderColor: `${i.color}55`, background: `${i.color}14` }}>
-            <div className="text-xs font-medium text-gray-600">{i.label}</div>
+            <div className="truncate text-xs font-medium text-gray-600">{i.label}</div>
             <div className="text-lg font-semibold tabular-nums">{Math.round(i.value)}g</div>
           </div>
         ))}
@@ -47,6 +49,7 @@ export function GoalsCard() {
 }
 
 function GoalEditor({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
   const uid = useUid();
   const { effective: g } = useGoal();
   const [f, setF] = useState({ protein: '', carbs: '', fat: '', fiber: '', weightGoal: '' });
@@ -91,39 +94,39 @@ function GoalEditor({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader className="text-left">
-          <DialogTitle>Daily goals</DialogTitle>
-          <DialogDescription>Calories are calculated from your macros (4 / 4 / 9 kcal per gram).</DialogDescription>
+          <DialogTitle>{t('goals.title')}</DialogTitle>
+          <DialogDescription>{t('goals.editorDesc')}</DialogDescription>
         </DialogHeader>
         <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 space-y-2">
-          <div className="text-xs font-medium text-emerald-900">Quick 2g/kg protein preset</div>
+          <div className="text-xs font-medium text-emerald-900">{t('goals.presetTitle')}</div>
           <div className="flex flex-wrap items-center gap-2">
             <Input
               inputMode="decimal"
-              placeholder="Body weight (kg)"
+              placeholder={t('goals.bodyWeight')}
               value={bodyWeight}
               onChange={(e) => setBodyWeight(e.target.value)}
               className="h-9 w-36 bg-white text-sm"
             />
             <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" onClick={() => applyProteinPreset(26)}>
-              Cut
+              {t('goals.cut')}
             </Button>
             <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" onClick={() => applyProteinPreset(31)}>
-              Maintain
+              {t('goals.maintain')}
             </Button>
             <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" onClick={() => applyProteinPreset(35)}>
-              Lean bulk
+              {t('goals.leanBulk')}
             </Button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {field('protein', 'Protein', 'g')}
-          {field('carbs', 'Carbs', 'g')}
-          {field('fat', 'Fat', 'g')}
-          {field('fiber', 'Fiber', 'g')}
-          {field('weightGoal', 'Target weight (optional)', 'kg')}
+          {field('protein', t('macro.protein'), 'g')}
+          {field('carbs', t('macro.carbs'), 'g')}
+          {field('fat', t('macro.fat'), 'g')}
+          {field('fiber', t('macro.fiber'), 'g')}
+          {field('weightGoal', t('goals.targetWeight'), 'kg')}
         </div>
         <div className="rounded-lg bg-muted p-3 text-center">
-          <span className="text-2xl font-bold tabular-nums">{Math.round(kcal)}</span> <span className="text-muted-foreground">kcal per day</span>
+          <span className="text-2xl font-bold tabular-nums">{Math.round(kcal)}</span> <span className="text-muted-foreground">{t('goals.kcalPerDay')}</span>
         </div>
         <Button
           className="h-12 text-base"
@@ -131,13 +134,13 @@ function GoalEditor({ onClose }: { onClose: () => void }) {
           onClick={() => {
             background(
               saveGoal(uid, { protein: p(f.protein), carbs: p(f.carbs), fat: p(f.fat), fiber: p(f.fiber), weightGoal: p(f.weightGoal) || undefined }),
-              'Could not save goals',
+              t('goals.saveError'),
             );
-            toast.success('Goals saved');
+            toast.success(t('goals.savedToast'));
             onClose();
           }}
         >
-          Save goals
+          {t('goals.saveBtn')}
         </Button>
       </DialogContent>
     </Dialog>

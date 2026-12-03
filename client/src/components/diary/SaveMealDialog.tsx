@@ -3,6 +3,7 @@ import { BookmarkPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useI18n } from '@/lib/i18n';
 
 export function SaveMealDialog({
   open, defaultName, itemCount, onSave, onClose,
@@ -13,6 +14,7 @@ export function SaveMealDialog({
   onSave: (name: string, shared: boolean) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState(defaultName);
   const [shared, setShared] = useState(true);
   useEffect(() => {
@@ -33,17 +35,20 @@ export function SaveMealDialog({
       <DialogContent>
         <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2">
-            <BookmarkPlus className="h-5 w-5 text-primary" /> Save as meal
+            <BookmarkPlus className="h-5 w-5 text-primary" /> {t('saveMeal.title')}
           </DialogTitle>
           <DialogDescription>
-            Save these {itemCount} item{itemCount === 1 ? '' : 's'} as a meal you can add again with one tap.
+            {t('saveMeal.desc', {
+              count: itemCount,
+              items: itemCount === 1 ? t('meals.itemSingular') : t('meals.itemPlural'),
+            })}
           </DialogDescription>
         </DialogHeader>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && save()}
-          placeholder="e.g. Chickpea pasta with tofu"
+          placeholder={t('saveMeal.placeholder')}
           maxLength={60}
           autoFocus
           className="h-11 text-base"
@@ -55,11 +60,11 @@ export function SaveMealDialog({
             onChange={(e) => setShared(e.target.checked)}
             className="h-4 w-4 rounded border-gray-300 accent-primary"
           />
-          <span>Share with household</span>
+          <span>{t('saveMeal.share')}</span>
         </label>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} disabled={!valid}>Save meal</Button>
+          <Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={save} disabled={!valid}>{t('saveMeal.submit')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

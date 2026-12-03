@@ -15,6 +15,9 @@ const defaultBuildMode = (): RuntimeMode => {
 };
 
 let overrideMode: RuntimeMode | null = null;
+// Once a tab or iframe starts in demo mode (?mode=demo), keep it in demo mode
+// across client-side tab switches (wouter <Link> drops query params).
+let stickyDemo = false;
 
 export function getRuntimeMode(): RuntimeMode {
   if (overrideMode) return overrideMode;
@@ -22,8 +25,12 @@ export function getRuntimeMode(): RuntimeMode {
 
   const params = new URLSearchParams(window.location.search);
   const q = params.get('mode');
-  if (q === 'demo' || params.get('demo') === '1') return 'demo';
+  if (q === 'demo' || params.get('demo') === '1') {
+    stickyDemo = true;
+    return 'demo';
+  }
   if (q === 'local') {
+    stickyDemo = false;
     try {
       localStorage.setItem(MODE_KEY, 'local');
     } catch {
@@ -32,6 +39,7 @@ export function getRuntimeMode(): RuntimeMode {
     return 'local';
   }
   if (q === 'remote') {
+    stickyDemo = false;
     try {
       localStorage.removeItem(MODE_KEY);
     } catch {
@@ -39,6 +47,7 @@ export function getRuntimeMode(): RuntimeMode {
     }
     return 'remote';
   }
+  if (stickyDemo) return 'demo';
 
   const built = defaultBuildMode();
   if (built !== 'remote') return built;

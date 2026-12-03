@@ -1,5 +1,6 @@
 import { ApiError } from './api';
 import { createDemoDataset, type LocalDataset } from './demoSeed';
+import type { Lang } from './i18n';
 import type { RuntimeMode } from './runtimeMode';
 import type { Entry, FoodItem, Meal, NutritionGoal, WeightLog } from '@/data/types';
 
@@ -106,8 +107,8 @@ async function getState(mode: 'local' | 'demo'): Promise<LocalDataset> {
   return localLoadPromise;
 }
 
-export function resetDemoDataset() {
-  demoState = createDemoDataset();
+export function resetDemoDataset(lang?: Lang) {
+  demoState = createDemoDataset(Date.now(), lang);
 }
 
 export function resetLocalCacheForTest() {

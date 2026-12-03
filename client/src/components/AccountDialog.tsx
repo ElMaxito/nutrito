@@ -6,19 +6,21 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { del, get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { dateLocale, t as translateGlobal, useI18n, type Lang } from '@/lib/i18n';
 import { reportError } from '@/lib/notify';
 
 interface Invite { code: string; expiresAt: number }
 interface Token { id: string; name: string; createdAt: number; lastUsedAt: number | null }
 
-const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const date = (ms: number, lang: Lang) =>
+  new Date(ms).toLocaleDateString(dateLocale(lang), { day: 'numeric', month: 'short', year: 'numeric' });
 
 async function copy(text: string, what: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(`${what} copied`);
+    toast.success(translateGlobal('account.copied', { what }));
   } catch {
-    toast.error('Could not copy – select the text and copy it manually');
+    toast.error(translateGlobal('account.copyFailed'));
   }
 }
 
@@ -35,24 +37,26 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 function Row({ title, detail, onRevoke }: { title: string; detail: string; onRevoke: () => void }) {
+  const { t } = useI18n();
   return (
     <li className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
       <span className="min-w-0">
         <span className="block truncate font-medium">{title}</span>
         <span className="block text-xs text-muted-foreground">{detail}</span>
       </span>
-      <Button variant="ghost" size="sm" onClick={onRevoke} aria-label={`Revoke ${title}`}>
-        <Trash2 /> Revoke
+      <Button variant="ghost" size="sm" onClick={onRevoke} aria-label={`${t('account.revoke')} ${title}`}>
+        <Trash2 /> {t('account.revoke')}
       </Button>
     </li>
   );
 }
 
 function Invites() {
+  const { lang, t } = useI18n();
   const [invites, setInvites] = useState<Invite[]>([]);
   const load = useCallback(() => {
-    get<Invite[]>('/auth/invites').then(setInvites).catch((e) => reportError(e, 'Could not load invites'));
-  }, []);
+    get<Invite[]>('/auth/invites').then(setInvites).catch((e) => reportError(e, t('login.errGeneric')));
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
@@ -61,10 +65,10 @@ function Invites() {
   async function create() {
     try {
       const { code } = await post<Invite>('/auth/invites', {});
-      await copy(link(code), 'Invite link');
+      await copy(link(code), t('account.inviteLink'));
       load();
     } catch (e) {
-      reportError(e, 'Could not create the invite');
+      reportError(e, t('login.errGeneric'));
     }
   }
   async function revoke(code: string) {
@@ -72,23 +76,23 @@ function Invites() {
       await del(`/auth/invites/${encodeURIComponent(code)}`);
       load();
     } catch (e) {
-      reportError(e, 'Could not revoke the invite');
+      reportError(e, t('login.errGeneric'));
     }
   }
 
   return (
-    <Section title="Household invites" hint="Each link works once, for 7 days. The new member gets their own private diary; foods are shared.">
-      <Button onClick={create} className="w-full sm:w-auto">Create invite link</Button>
+    <Section title={t('account.invitesTitle')} hint={t('account.invitesHint')}>
+      <Button onClick={create} className="w-full sm:w-auto">{t('account.createInvite')}</Button>
       <ul className="space-y-2">
         {invites.map((i) => (
           <li key={i.code} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
             <span className="min-w-0">
               <span className="block truncate font-mono text-xs">…{i.code.slice(-8)}</span>
-              <span className="block text-xs text-muted-foreground">Expires {date(i.expiresAt)}</span>
+              <span className="block text-xs text-muted-foreground">{t('account.expires', { date: date(i.expiresAt, lang) })}</span>
             </span>
             <span className="flex flex-none gap-1">
-              <Button variant="outline" size="sm" onClick={() => copy(link(i.code), 'Invite link')}><Copy /> Copy</Button>
-              <Button variant="ghost" size="sm" onClick={() => revoke(i.code)} aria-label="Revoke invite"><Trash2 /> Revoke</Button>
+              <Button variant="outline" size="sm" onClick={() => copy(link(i.code), t('account.inviteLink'))}><Copy /> {t('account.copy')}</Button>
+              <Button variant="ghost" size="sm" onClick={() => revoke(i.code)} aria-label={t('account.revoke')}><Trash2 /> {t('account.revoke')}</Button>
             </span>
           </li>
         ))}
@@ -98,13 +102,14 @@ function Invites() {
 }
 
 function Tokens() {
+  const { lang, t } = useI18n();
   const [tokens, setTokens] = useState<Token[]>([]);
   const [name, setName] = useState('');
   const [fresh, setFresh] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    get<Token[]>('/auth/tokens').then(setTokens).catch((e) => reportError(e, 'Could not load tokens'));
-  }, []);
+    get<Token[]>('/auth/tokens').then(setTokens).catch((e) => reportError(e, t('login.errGeneric')));
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
@@ -119,7 +124,7 @@ function Tokens() {
       setName('');
       load();
     } catch (err) {
-      reportError(err, 'Could not create the token');
+      reportError(err, t('login.errGeneric'));
     } finally {
       setBusy(false);
     }
@@ -129,30 +134,30 @@ function Tokens() {
       await del(`/auth/tokens/${encodeURIComponent(id)}`);
       load();
     } catch (e) {
-      reportError(e, 'Could not revoke the token');
+      reportError(e, t('login.errGeneric'));
     }
   }
 
   return (
-    <Section title="API tokens" hint="For scripts and agents. A token acts as you: send it as “Authorization: Bearer <token>”.">
+    <Section title={t('account.tokensTitle')} hint={t('account.tokensHint')}>
       <form onSubmit={create} className="flex gap-2">
-        <Input aria-label="Token name" placeholder="Name, e.g. Home script" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create'}</Button>
+        <Input aria-label="Token name" placeholder={t('account.tokenPlaceholder')} required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <Button type="submit" disabled={busy}>{busy ? t('account.creating') : t('account.create')}</Button>
       </form>
       {fresh && (
         <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
-          <p className="font-medium">Copy your token now – it is shown only once.</p>
+          <p className="font-medium">{t('account.copyTokenOnce')}</p>
           <code className="block break-all rounded bg-white p-2 text-xs">{fresh}</code>
-          <Button variant="outline" size="sm" onClick={() => copy(fresh, 'Token')}><Copy /> Copy token</Button>
+          <Button variant="outline" size="sm" onClick={() => copy(fresh, 'Token')}><Copy /> {t('account.copyToken')}</Button>
         </div>
       )}
       <ul className="space-y-2">
-        {tokens.map((t) => (
+        {tokens.map((tok) => (
           <Row
-            key={t.id}
-            title={t.name}
-            detail={`Created ${date(t.createdAt)} · ${t.lastUsedAt ? `last used ${date(t.lastUsedAt)}` : 'never used'}`}
-            onRevoke={() => revoke(t.id)}
+            key={tok.id}
+            title={tok.name}
+            detail={`${t('account.created', { date: date(tok.createdAt, lang) })} · ${tok.lastUsedAt ? t('account.lastUsed', { date: date(tok.lastUsedAt, lang) }) : t('account.neverUsed')}`}
+            onRevoke={() => revoke(tok.id)}
           />
         ))}
       </ul>
@@ -161,6 +166,7 @@ function Tokens() {
 }
 
 function ChangePassword() {
+  const { t } = useI18n();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -170,27 +176,27 @@ function ChangePassword() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (next !== confirm) return setError('The new passwords do not match.');
+    if (next !== confirm) return setError(t('account.pwMismatch'));
     setBusy(true);
     try {
       await post('/auth/password', { currentPassword: current, newPassword: next });
       setCurrent(''); setNext(''); setConfirm(''); setError('');
-      toast.success('Password changed');
+      toast.success(t('account.pwChanged'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not change the password');
+      setError(err instanceof Error ? err.message : t('login.errGeneric'));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Section title="Change password">
+    <Section title={t('account.pwTitle')}>
       <form onSubmit={submit} className="space-y-2">
-        <Input type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
-        <Input type="password" aria-label="New password" placeholder="New password (8+ characters)" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
-        <Input type="password" aria-label="Confirm new password" placeholder="Confirm new password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <Input type="password" aria-label={t('account.pwCurrent')} placeholder={t('account.pwCurrent')} autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <Input type="password" aria-label={t('account.pwNew')} placeholder={t('account.pwNew')} autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
+        <Input type="password" aria-label={t('account.pwConfirm')} placeholder={t('account.pwConfirm')} autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" variant="outline" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</Button>
+        <Button type="submit" variant="outline" disabled={busy}>{busy ? t('account.pwSaving') : t('account.pwTitle')}</Button>
       </form>
     </Section>
   );
@@ -199,12 +205,15 @@ function ChangePassword() {
 /** Household invites, API tokens and password – for built-in sign-in. */
 export function AccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { user } = useAuth();
+  const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Household &amp; account</DialogTitle>
-          <DialogDescription>{user?.email}{user?.role ? ` · ${user.role}` : ''}</DialogDescription>
+          <DialogTitle>{t('account.title')}</DialogTitle>
+          <DialogDescription>
+            {user?.email}{user?.role ? ` · ${user.role === 'owner' ? t('menu.mode.owner') : t('menu.mode.member')}` : ''}
+          </DialogDescription>
         </DialogHeader>
         {user?.role === 'owner' && <Invites />}
         <Tokens />

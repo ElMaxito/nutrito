@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Download, HardDrive, LogOut, RotateCcw, Sparkles, Upload, Users } from 'lucide-react';
+import { Download, Globe, HardDrive, LogOut, RotateCcw, Sparkles, Upload, Users } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { toast } from 'sonner';
 import { get, post } from '@/lib/api';
@@ -7,6 +7,7 @@ import { todayKey } from '@/lib/dates';
 import { reportError } from '@/lib/notify';
 import { signOut, useAuth } from '@/lib/auth';
 import { createVeganStarterPack } from '@/lib/demoSeed';
+import { t as translateGlobal, useI18n } from '@/lib/i18n';
 import { resetDemoDataset } from '@/lib/localApi';
 import { invalidate, resetLive } from '@/lib/liveStore';
 import {
@@ -18,6 +19,7 @@ import { BottomNavigation } from './BottomNavigation';
 export function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user } = useAuth();
+  const { t } = useI18n();
   // Braces matter: an effect must not return scrollTo()'s result – newer
   // browsers return a Promise, which React would then call as cleanup.
   useEffect(() => {
@@ -31,11 +33,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <span className="text-2xl font-bold tracking-tight text-primary">Nutrito</span>
           {user?.authMode === 'demo' ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-              Demo · 2g/kg Vegan
+              {t('badge.demo')}
             </span>
           ) : user?.authMode === 'local' ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
-              <HardDrive className="h-3 w-3" /> Local
+              <HardDrive className="h-3 w-3" /> {t('badge.local')}
             </span>
           ) : (
             <span className="text-xs text-muted-foreground" title="Build version">{__APP_VERSION__}</span>
@@ -58,27 +60,28 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
 function UserMenu() {
   const { user } = useAuth();
+  const { lang, setLang, t } = useI18n();
   const [, setLocation] = useLocation();
   const [accountOpen, setAccountOpen] = useState(false);
   if (!user) return null;
   const initial = user.authMode === 'local' ? 'L' : user.authMode === 'demo' ? 'D' : (user.email || '?').trim().charAt(0).toUpperCase();
   const modeLabel: Record<typeof user.authMode, string> = {
-    access: 'Signed in via Cloudflare Access',
-    builtin: user.role === 'owner' ? 'Owner' : 'Member',
-    disabled: 'Private single-user mode',
-    local: 'Saved on this device (IndexedDB)',
-    demo: 'Interactive sandbox (resets on reload)',
+    access: t('menu.mode.access'),
+    builtin: user.role === 'owner' ? t('menu.mode.owner') : t('menu.mode.member'),
+    disabled: t('menu.mode.disabled'),
+    local: t('menu.mode.local'),
+    demo: t('menu.mode.demo'),
   };
 
   const loadStarterPack = async () => {
     try {
-      const pack = createVeganStarterPack();
+      const pack = createVeganStarterPack(Date.now(), lang);
       await post('/import', { foods: pack.foods, meals: pack.meals });
       resetLive();
       invalidate(() => true);
-      toast.success(`Loaded ${pack.foods.length} plant staples & ${pack.meals.length} high-protein meals`);
+      toast.success(t('menu.starterLoaded', { foods: pack.foods.length, meals: pack.meals.length }));
     } catch (e) {
-      reportError(e, 'Could not load starter pack');
+      reportError(e, t('menu.starterFailed'));
     }
   };
 
@@ -87,7 +90,7 @@ function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        aria-label="Account"
+        aria-label={t('menu.accountAria')}
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500 text-lg font-medium text-white">
           {initial}
@@ -101,35 +104,38 @@ function UserMenu() {
         <DropdownMenuSeparator />
         {user.authMode === 'builtin' && (
           <DropdownMenuItem onSelect={() => setAccountOpen(true)}>
-            <Users className="mr-2 h-4 w-4" /> Household &amp; Account
+            <Users className="mr-2 h-4 w-4" /> {t('menu.householdAccount')}
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onClick={() => setLang(lang === 'de' ? 'en' : 'de')}>
+          <Globe className="mr-2 h-4 w-4" /> {t('menu.language')}: {lang === 'de' ? 'Deutsch → EN' : 'English → DE'}
+        </DropdownMenuItem>
         {user.authMode === 'demo' && (
           <DropdownMenuItem
             onClick={() => {
-              resetDemoDataset();
+              resetDemoDataset(lang);
               resetLive();
               invalidate(() => true);
-              toast.success('Demo data reset');
+              toast.success(t('menu.demoResetToast'));
             }}
           >
-            <RotateCcw className="mr-2 h-4 w-4" /> Reset demo data
+            <RotateCcw className="mr-2 h-4 w-4" /> {t('menu.resetDemo')}
           </DropdownMenuItem>
         )}
         {user.authMode !== 'demo' && (
           <DropdownMenuItem onClick={loadStarterPack}>
-            <Sparkles className="mr-2 h-4 w-4" /> Load vegan 2g/kg starter pack
+            <Sparkles className="mr-2 h-4 w-4" /> {t('menu.loadStarter')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onClick={() => setLocation('/import')}>
-          <Upload className="mr-2 h-4 w-4" /> Import backup
+          <Upload className="mr-2 h-4 w-4" /> {t('menu.importBackup')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportData}>
-          <Download className="mr-2 h-4 w-4" /> Export my data
+          <Download className="mr-2 h-4 w-4" /> {t('menu.exportData')}
         </DropdownMenuItem>
         {(user.authMode === 'access' || user.authMode === 'builtin') && (
           <DropdownMenuItem onClick={signOut}>
-          <LogOut className="mr-2 h-4 w-4" /> Sign out
+          <LogOut className="mr-2 h-4 w-4" /> {t('menu.signOut')}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
@@ -147,6 +153,6 @@ async function exportData() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {
-    reportError(e, 'Export failed');
+    reportError(e, translateGlobal('menu.exportFailed'));
   }
 }

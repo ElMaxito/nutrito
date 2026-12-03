@@ -3,6 +3,7 @@ import { Camera, Keyboard, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { detectCode, getDetector } from '@/lib/barcode';
+import { t as translateGlobal, useI18n } from '@/lib/i18n';
 
 
 const START_TIMEOUT_MS = 10_000;
@@ -61,6 +62,7 @@ async function scanPhoto(file: File): Promise<string | null> {
  * "Take photo" uses the native camera app via a file input and the same decoder.
  */
 export function BarcodeScanner({ onDetected, onCancel }: { onDetected: (code: string) => void; onCancel: () => void }) {
+  const { t } = useI18n();
   const callback = useRef(onDetected);
   callback.current = onDetected;
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -91,7 +93,7 @@ export function BarcodeScanner({ onDetected, onCancel }: { onDetected: (code: st
     const timer = setTimeout(() => {
       if (cancelled || started) return;
       timedOut = true;
-      fail('The camera didn’t start. Try "Take photo" below, or type the barcode.', 'timeout: video never started playing');
+      fail(translateGlobal('scanner.timeout'), 'timeout: video never started playing');
     }, START_TIMEOUT_MS);
 
     // One detect at a time, scheduled after the previous one finished.
@@ -144,8 +146,8 @@ export function BarcodeScanner({ onDetected, onCancel }: { onDetected: (code: st
         const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
         fail(
           /NotAllowedError|permission/i.test(msg)
-            ? 'Camera access was denied. Allow camera access for this site, or type the barcode below.'
-            : 'Could not start the camera. You can type the barcode below.',
+            ? translateGlobal('scanner.denied')
+            : translateGlobal('scanner.startFailed'),
           msg,
         );
       }
@@ -175,10 +177,10 @@ export function BarcodeScanner({ onDetected, onCancel }: { onDetected: (code: st
         callback.current(code);
         return;
       }
-      setPhotoError('No barcode found in the photo. Try again closer and sharper, or type it below.');
+      setPhotoError(t('scanner.noBarcodePhoto'));
     } catch (e) {
       // The decoder or the image failed (not the same as "nothing found").
-      setPhotoError('Could not read the photo. Try again, or type the barcode below.');
+      setPhotoError(t('scanner.photoFailed'));
       setPhotoDetail(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
     } finally {
       if (fileInput.current) fileInput.current.value = '';
@@ -210,7 +212,7 @@ export function BarcodeScanner({ onDetected, onCancel }: { onDetected: (code: st
         {status === 'photo' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-muted p-6 text-center text-sm text-muted-foreground">
             {photoBusy && <Loader2 className="h-7 w-7 animate-spin" />}
-            <p>{photoBusy ? 'Reading photo…' : 'Camera is off. Take another photo or type the barcode.'}</p>
+            <p>{photoBusy ? t('scanner.readingPhoto') : t('scanner.cameraOff')}</p>
           </div>
         )}
         {status === 'starting' && (
@@ -226,13 +228,13 @@ export function BarcodeScanner({ onDetected, onCancel }: { onDetected: (code: st
         )}
       </div>
       {status === 'scanning' && (
-        <p className="text-center text-sm text-muted-foreground">Point the camera at the barcode</p>
+        <p className="text-center text-sm text-muted-foreground">{t('scanner.pointCamera')}</p>
       )}
 
       <div className="space-y-1">
         <Button variant="outline" className="w-full" disabled={photoBusy} onClick={() => fileInput.current?.click()}>
           {photoBusy ? <Loader2 className="animate-spin" /> : <Camera />}
-          {photoBusy ? 'Reading photo…' : 'Take photo'}
+          {photoBusy ? t('scanner.readingPhoto') : t('scanner.takePhoto')}
         </Button>
         <input
           ref={fileInput}
@@ -254,17 +256,17 @@ export function BarcodeScanner({ onDetected, onCancel }: { onDetected: (code: st
         <Keyboard className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
         <Input
           inputMode="numeric"
-          placeholder="Or type the barcode"
+          placeholder={t('scanner.typePlaceholder')}
           value={manual}
           onChange={(e) => setManual(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && submitManual()}
         />
         <Button variant="outline" onClick={submitManual} disabled={manual.replace(/\D/g, '').length < 6}>
-          Go
+          {t('common.go')}
         </Button>
       </div>
       <Button variant="ghost" className="w-full" onClick={onCancel}>
-        Cancel
+        {t('common.cancel')}
       </Button>
     </div>
   );

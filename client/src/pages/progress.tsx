@@ -9,7 +9,8 @@ import { WeightCard } from '@/components/progress/WeightCard';
 import type { Entry } from '@/data/types';
 import { useGoal, useRange } from '@/hooks/data';
 import { addDays, dayStart, todayKey, type DayKey } from '@/lib/dates';
-import { getDefaultCurrency } from '@/lib/currency';
+import { currencySymbol, formatPrice, getDefaultCurrency } from '@/lib/currency';
+import { dateLocale, useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 const BAR = '#38b2ac';
@@ -79,6 +80,8 @@ function streak(series: DayStat[]) {
 }
 
 export default function ProgressPage() {
+  const { lang, t } = useI18n();
+  const locale = dateLocale(lang);
   const [days, setDays] = useState<(typeof RANGES)[number]>(7);
   const today = todayKey();
   const { data, ready } = useRange(addDays(today, -(days - 1)), today);
@@ -88,9 +91,9 @@ export default function ProgressPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader icon={BarChart2} title="Progress" />
+      <PageHeader icon={BarChart2} title={t('progress.title')} />
 
-      <div className="flex gap-1.5" role="tablist" aria-label="Time range">
+      <div className="flex gap-1.5" role="tablist" aria-label={t('progress.rangeAria')}>
         {RANGES.map((r) => (
           <button
             key={r}
@@ -100,7 +103,7 @@ export default function ProgressPage() {
             onClick={() => setDays(r)}
             className={cn('rounded-full px-4 py-1.5 text-sm', days === r ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-700')}
           >
-            {r} days
+            {t('progress.days', { n: r })}
           </button>
         ))}
       </div>
@@ -110,15 +113,15 @@ export default function ProgressPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Avg calories" value={Math.round(s.avg.kcal)} unit="kcal" sub={`goal ${Math.round(goal.calories)}`} />
-            <Stat label="Avg protein" value={Math.round(s.avg.protein)} unit="g" sub={`goal ${Math.round(goal.protein)} g`} />
-            <Stat label="Avg cost / day" value={s.avg.cost.toFixed(2)} unit={currency} sub={`${s.totalCost.toFixed(2)} ${currency} total`} />
-            <Stat label="Days logged" value={s.logged} unit={`/ ${days}`} sub={s.streak > 1 ? `${s.streak}-day streak` : undefined} />
+            <Stat label={t('progress.avgCalories')} value={Math.round(s.avg.kcal)} unit="kcal" sub={t('progress.goalSub', { n: Math.round(goal.calories) })} />
+            <Stat label={t('progress.avgProtein')} value={Math.round(s.avg.protein)} unit="g" sub={t('progress.goalSub', { n: `${Math.round(goal.protein)} g` })} />
+            <Stat label={t('progress.avgCost')} value={s.avg.cost.toFixed(2)} unit={currencySymbol(currency)} sub={t('progress.totalSub', { price: formatPrice(s.totalCost, currency) })} />
+            <Stat label={t('progress.daysLogged')} value={s.logged} unit={`/ ${days}`} sub={s.streak > 1 ? t('progress.streak', { n: s.streak }) : undefined} />
           </div>
 
           <section className="rounded-xl border border-gray-100 bg-white p-4 shadow-md">
-            <h2 className="text-lg font-semibold">Calories per day</h2>
-            <p className="mb-2 text-sm text-muted-foreground">Dashed line: your goal of {Math.round(goal.calories)} kcal</p>
+            <h2 className="text-lg font-semibold">{t('progress.kcalPerDay')}</h2>
+            <p className="mb-2 text-sm text-muted-foreground">{t('progress.dashedGoal', { kcal: Math.round(goal.calories) })}</p>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={s.series} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap={days > 30 ? 1 : 2}>
@@ -127,8 +130,8 @@ export default function ProgressPage() {
                     dataKey="day"
                     tickFormatter={(d: DayKey) =>
                       days === 7
-                        ? dayStart(d).toLocaleDateString(undefined, { weekday: 'short' })
-                        : dayStart(d).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' })
+                        ? dayStart(d).toLocaleDateString(locale, { weekday: 'short' })
+                        : dayStart(d).toLocaleDateString(locale, { day: 'numeric', month: 'numeric' })
                     }
                     tick={{ fontSize: 11, fill: '#6b7280' }}
                     axisLine={false}
@@ -144,16 +147,16 @@ export default function ProgressPage() {
                       const diff = Math.round(d.kcal - goal.calories);
                       return (
                         <ChartTooltip
-                          title={dayStart(d.day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+                          title={dayStart(d.day).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'short' })}
                           rows={
                             d.items
                               ? [
-                                  { label: 'Calories', value: `${Math.round(d.kcal)} kcal`, color: BAR },
-                                  { label: 'vs goal', value: `${diff > 0 ? '+' : ''}${diff} kcal` },
-                                  { label: 'Protein', value: `${Math.round(d.protein)} g` },
-                                  { label: 'Cost', value: `${d.cost.toFixed(2)} ${currency}` },
+                                  { label: t('macro.calories'), value: `${Math.round(d.kcal)} kcal`, color: BAR },
+                                  { label: t('progress.vsGoal'), value: `${diff > 0 ? '+' : ''}${diff} kcal` },
+                                  { label: t('macro.protein'), value: `${Math.round(d.protein)} g` },
+                                  { label: t('macro.cost'), value: formatPrice(d.cost, currency) },
                                 ]
-                              : [{ label: 'Nothing logged', value: '' }]
+                              : [{ label: t('progress.nothingLogged'), value: '' }]
                           }
                         />
                       );
@@ -168,16 +171,16 @@ export default function ProgressPage() {
 
           {s.completeDays > 0 && (
             <section className="rounded-xl border border-gray-100 bg-white p-4 shadow-md">
-              <h2 className="mb-3 text-lg font-semibold">Average day vs. goal</h2>
+              <h2 className="mb-3 text-lg font-semibold">{t('progress.avgVsGoal')}</h2>
               <div className="space-y-2.5">
                 {([
-                  ['Protein', s.avg.protein, goal.protein, '#63d370'],
-                  ['Carbs', s.avg.carbs, goal.carbs, '#58a5f8'],
-                  ['Fat', s.avg.fat, goal.fat, '#ff8c42'],
-                  ['Fiber', s.avg.fiber, goal.fiber, '#a855f7'],
+                  [t('macro.protein'), s.avg.protein, goal.protein, '#63d370'],
+                  [t('macro.carbs'), s.avg.carbs, goal.carbs, '#58a5f8'],
+                  [t('macro.fat'), s.avg.fat, goal.fat, '#ff8c42'],
+                  [t('macro.fiber'), s.avg.fiber, goal.fiber, '#a855f7'],
                 ] as const).map(([label, value, target, color]) => (
                   <div key={label} className="flex items-center gap-3 text-sm">
-                    <span className="w-14 text-muted-foreground">{label}</span>
+                    <span className="w-16 truncate text-muted-foreground">{label}</span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
                       <div className="h-full rounded-full" style={{ width: `${Math.min(100, (value / target) * 100)}%`, background: color }} />
                     </div>
@@ -187,14 +190,16 @@ export default function ProgressPage() {
                   </div>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">Based on {s.completeDays} fully logged day{s.completeDays === 1 ? '' : 's'} (today excluded).</p>
+              <p className="mt-3 text-xs text-muted-foreground">
+                {t('progress.basedOnDays', { n: s.completeDays, dayWord: s.completeDays === 1 ? t('progress.daySingular') : t('progress.dayPlural') })}
+              </p>
             </section>
           )}
 
           {s.topFoods.length > 0 && (
             <div className="grid gap-4 md:grid-cols-2">
-              <TopList title="Most eaten" rows={s.topFoods.map((f) => ({ name: f.name, value: `${f.count}×` }))} />
-              <TopList title="Where the money goes" rows={s.topCost.map((f) => ({ name: f.name, value: `${f.cost.toFixed(2)} ${currency}` }))} />
+              <TopList title={t('progress.mostEaten')} rows={s.topFoods.map((f) => ({ name: f.name, value: `${f.count}×` }))} />
+              <TopList title={t('progress.whereMoneyGoes')} rows={s.topCost.map((f) => ({ name: f.name, value: formatPrice(f.cost, currency) }))} />
             </div>
           )}
         </>

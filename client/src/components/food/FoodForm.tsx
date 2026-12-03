@@ -7,7 +7,8 @@ import { saveFood, type FoodDraft } from '@/data/foods';
 import { lookupBarcode, offToDraft } from '@/data/openFoodFacts';
 import type { FoodItem } from '@/data/types';
 import { useFoods } from '@/hooks/data';
-import { getDefaultCurrency, rememberCurrency } from '@/lib/currency';
+import { formatPrice, getDefaultCurrency, rememberCurrency } from '@/lib/currency';
+import { useI18n } from '@/lib/i18n';
 import { caloriesFromMacros, num } from '@/lib/nutrition';
 import { background } from '@/lib/notify';
 import { round } from '@/lib/format';
@@ -49,7 +50,7 @@ function toFields(f?: Partial<FoodDraft> | null): Fields {
  * whole package – exactly as printed on the label.
  */
 export function FoodForm({
-  existing, prefill, onSaved, onCancel, onDelete, submitLabel = 'Save',
+  existing, prefill, onSaved, onCancel, onDelete, submitLabel,
 }: {
   existing?: FoodItem | null;
   prefill?: Partial<FoodDraft> | null;
@@ -59,6 +60,7 @@ export function FoodForm({
   onDelete?: (food: FoodItem) => void;
   submitLabel?: string;
 }) {
+  const { t } = useI18n();
   const { foods } = useFoods();
   const [editing, setEditing] = useState<FoodItem | null>(existing ?? null);
   const [f, setF] = useState<Fields>(() => toFields(existing ?? prefill));
@@ -82,7 +84,7 @@ export function FoodForm({
     setF((p) => ({ ...p, barcode: code }));
     const known = foods.find((x) => x.barcode === code);
     if (known) {
-      toast.info(`${known.name} is already in your items – editing it`);
+      toast.info(t('foodForm.alreadyInItems', { name: known.name }));
       setEditing(known);
       setF(toFields(known));
       return;
@@ -92,12 +94,12 @@ export function FoodForm({
       const product = await lookupBarcode(code);
       if (product) {
         setF((p) => ({ ...toFields(offToDraft(product)), price: p.price, store: p.store, currency: p.currency }));
-        toast.success('Filled in from Open Food Facts – check the values and add a price');
+        toast.success(t('foodForm.filledOff'));
       } else {
-        toast.info('Product not found in Open Food Facts – please fill it in');
+        toast.info(t('foodForm.notFoundOff'));
       }
     } catch {
-      toast.error('Could not reach Open Food Facts');
+      toast.error(t('picker.offError'));
     } finally {
       setLooking(false);
     }
@@ -140,8 +142,8 @@ export function FoodForm({
     };
     rememberCurrency(draft.price.currency);
     const { food, saved } = saveFood(draft);
-    background(saved, 'Could not save the item');
-    toast.success(previous ? `${food.name} updated` : `${food.name} saved to your items`);
+    background(saved, t('foodForm.saveError'));
+    toast.success(previous ? t('foodForm.updatedToast', { name: food.name }) : t('foodForm.savedToast', { name: food.name }));
     onSaved(food);
   };
 
@@ -152,51 +154,51 @@ export function FoodForm({
       {!editing && (
         <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setScanning(true)} disabled={looking}>
           {looking ? <Loader2 className="animate-spin" /> : <ScanLine />}
-          {looking ? 'Looking up product…' : f.barcode ? `Barcode ${f.barcode} · scan again` : 'Scan barcode to fill in'}
+          {looking ? t('picker.lookingUp') : f.barcode ? t('foodForm.scanAgain', { code: f.barcode }) : t('foodForm.scanToFill')}
         </Button>
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Name" className="col-span-2" error={showErrors && errors.name ? 'Required' : undefined}>
+        <Field label={t('foodForm.name')} className="col-span-2" error={showErrors && errors.name ? t('common.required') : undefined}>
           <Input value={f.name} onChange={set('name')} autoComplete="off" />
         </Field>
-        <Field label="Brand">
+        <Field label={t('foodForm.brand')}>
           <Input value={f.brand} onChange={set('brand')} autoComplete="off" />
         </Field>
-        <Field label="Portion (g)" hint="default amount">
+        <Field label={t('foodForm.portion')} hint={t('foodForm.defaultAmount')}>
           <Input inputMode="decimal" value={f.servingSize} onChange={set('servingSize')} />
         </Field>
       </div>
 
       <fieldset className="space-y-3">
-        <legend className="text-sm font-semibold">Price</legend>
+        <legend className="text-sm font-semibold">{t('foodForm.price')}</legend>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="Package price">
+          <Field label={t('foodForm.packagePrice')}>
             <Input inputMode="decimal" value={f.price} onChange={set('price')} placeholder="0.00" />
           </Field>
-          <Field label="Package (g)">
+          <Field label={t('foodForm.packageWeight')}>
             <Input inputMode="decimal" value={f.totalWeight} onChange={set('totalWeight')} placeholder="500" />
           </Field>
-          <Field label="Currency">
+          <Field label={t('foodForm.currency')}>
             <Input value={f.currency} onChange={set('currency')} maxLength={3} className="uppercase" />
           </Field>
-          <Field label="Store" className="col-span-3">
+          <Field label={t('foodForm.store')} className="col-span-3">
             <Input value={f.store} onChange={set('store')} autoComplete="off" />
           </Field>
         </div>
         <p className="text-xs text-muted-foreground">
           {costPer100 !== null
-            ? `= ${costPer100.toFixed(2)} ${f.currency || getDefaultCurrency()} per 100 g`
-            : 'Add price and package size to track what you spend.'}
+            ? t('foodForm.costPer100', { price: formatPrice(costPer100, f.currency || getDefaultCurrency()) })
+            : t('foodForm.addPriceHint')}
         </p>
       </fieldset>
 
       <fieldset className="space-y-3">
         <legend className="flex w-full items-center justify-between text-sm font-semibold">
-          Nutrition <span className="rounded bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">per 100 g</span>
+          {t('foodForm.nutrition')} <span className="rounded bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{t('picker.per100g')}</span>
         </legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Field label="Calories" error={showErrors && errors.calories ? 'Required' : undefined}>
+          <Field label={t('macro.calories')} error={showErrors && errors.calories ? t('common.required') : undefined}>
             <Input
               inputMode="decimal"
               value={f.calories}
@@ -204,29 +206,29 @@ export function FoodForm({
               placeholder={macroKcal ? String(round(macroKcal)) : 'kcal'}
             />
           </Field>
-          <Field label="Protein (g)"><Input inputMode="decimal" value={f.protein} onChange={set('protein')} /></Field>
-          <Field label="Carbs (g)"><Input inputMode="decimal" value={f.carbs} onChange={set('carbs')} /></Field>
-          <Field label="Fat (g)"><Input inputMode="decimal" value={f.fat} onChange={set('fat')} /></Field>
-          <Field label="Fiber (g)"><Input inputMode="decimal" value={f.fiber} onChange={set('fiber')} /></Field>
-          <Field label="Sugar (g)"><Input inputMode="decimal" value={f.sugar} onChange={set('sugar')} /></Field>
-          <Field label="Sodium (mg)"><Input inputMode="decimal" value={f.sodium} onChange={set('sodium')} /></Field>
+          <Field label={`${t('macro.protein')} (g)`}><Input inputMode="decimal" value={f.protein} onChange={set('protein')} /></Field>
+          <Field label={`${t('macro.carbs')} (g)`}><Input inputMode="decimal" value={f.carbs} onChange={set('carbs')} /></Field>
+          <Field label={`${t('macro.fat')} (g)`}><Input inputMode="decimal" value={f.fat} onChange={set('fat')} /></Field>
+          <Field label={`${t('macro.fiber')} (g)`}><Input inputMode="decimal" value={f.fiber} onChange={set('fiber')} /></Field>
+          <Field label={`${t('macro.sugar')} (g)`}><Input inputMode="decimal" value={f.sugar} onChange={set('sugar')} /></Field>
+          <Field label={`${t('macro.sodium')} (mg)`}><Input inputMode="decimal" value={f.sodium} onChange={set('sodium')} /></Field>
         </div>
         {f.calories.trim() === '' && macroKcal > 0 && (
-          <p className="text-xs text-muted-foreground">Calories will be calculated from the macros ({round(macroKcal)} kcal).</p>
+          <p className="text-xs text-muted-foreground">{t('foodForm.caloriesCalcHint', { kcal: round(macroKcal) })}</p>
         )}
       </fieldset>
 
       <div className="flex gap-2 pt-1">
         <Button type="button" variant="outline" className="h-12" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button type="submit" className="h-12 flex-1 text-base">
-          {submitLabel}
+          {submitLabel ?? t('common.save')}
         </Button>
       </div>
       {editing && onDelete && (
         <Button type="button" variant="ghost" className="h-10 w-full text-destructive hover:text-destructive" onClick={() => onDelete(editing)}>
-          <Trash2 /> Delete item
+          <Trash2 /> {t('items.deleteBtn')}
         </Button>
       )}
     </form>

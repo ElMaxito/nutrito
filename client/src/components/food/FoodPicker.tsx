@@ -9,10 +9,12 @@ import { MacroPills } from '@/components/diary/MacroPills';
 import { searchFoods, type FoodDraft } from '@/data/foods';
 import { lookupBarcode, offToDraft, searchProducts, type OffProduct } from '@/data/openFoodFacts';
 import type { RecentFood } from '@/data/recentFoods';
-import { MEAL_LABELS, type FoodItem, type Meal, type MealType } from '@/data/types';
+import type { FoodItem, Meal, MealType } from '@/data/types';
 import { useFoods, useMeals, useRecentFoods } from '@/hooks/data';
 import { useDiaryActions } from '@/hooks/useDiaryActions';
+import { formatPrice } from '@/lib/currency';
 import type { DayKey } from '@/lib/dates';
+import { mealLabel, useI18n } from '@/lib/i18n';
 import { costFor, nutritionFor } from '@/lib/nutrition';
 import { round } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -40,13 +42,14 @@ export function FoodPicker({
   initialMode?: 'search' | 'scan';
   onClose: () => void;
 }) {
+  const { lang, t } = useI18n();
   const [step, setStep] = useState<Step>(initialMode === 'scan' ? { name: 'scan' } : { name: 'browse' });
   const [query, setQuery] = useState('');
   const actions = useDiaryActions();
   const { recent } = useRecentFoods();
   const { foods } = useFoods();
 
-  const title = target.kind === 'diary' ? `Add to ${MEAL_LABELS[target.mealType]}` : target.title;
+  const title = target.kind === 'diary' ? t('prevMeals.title', { meal: mealLabel(target.mealType, lang) }) : target.title;
   const lastAmount = (food: FoodItem) => recent.find((r) => r.food.barcode === food.barcode)?.lastAmount;
 
   const commit = (food: FoodItem, grams: number, keepOpen = false) => {
@@ -61,20 +64,20 @@ export function FoodPicker({
   const onBarcode = async (code: string) => {
     const known = foods.find((f) => f.barcode === code);
     if (known) return setStep({ name: 'amount', food: known });
-    const t = toast.loading('Looking up product…');
+    const loading = toast.loading(t('picker.lookingUp'));
     try {
       const product = await lookupBarcode(code);
-      toast.dismiss(t);
+      toast.dismiss(loading);
       if (product) {
-        toast.info('New product – check the details and add a price');
+        toast.info(t('picker.newProductInfo'));
         setStep({ name: 'create', prefill: offToDraft(product) });
       } else {
-        toast.info('Unknown product – please enter it once');
+        toast.info(t('picker.unknownProductInfo'));
         setStep({ name: 'create', prefill: { barcode: code, source: 'manual' } });
       }
     } catch {
-      toast.dismiss(t);
-      toast.error('Could not reach Open Food Facts');
+      toast.dismiss(loading);
+      toast.error(t('picker.offError'));
       setStep({ name: 'create', prefill: { barcode: code, source: 'manual' } });
     }
   };
@@ -89,14 +92,14 @@ export function FoodPicker({
       <DialogContent className="flex h-[92dvh] flex-col gap-3 sm:h-[80vh] sm:max-w-xl" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader className="flex-row items-center gap-2 space-y-0 pr-8 text-left">
           {step.name !== 'browse' && (
-            <Button variant="ghost" size="icon" className="-ml-2 h-9 w-9" onClick={() => setStep({ name: 'browse' })} aria-label="Back">
+            <Button variant="ghost" size="icon" className="-ml-2 h-9 w-9" onClick={() => setStep({ name: 'browse' })} aria-label={t('common.back')}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
           )}
           <DialogTitle className="text-xl">
-            {step.name === 'create' ? 'New item' : step.name === 'scan' ? 'Scan barcode' : title}
+            {step.name === 'create' ? t('picker.titleNew') : step.name === 'scan' ? t('picker.titleScan') : title}
           </DialogTitle>
-          <DialogDescription className="sr-only">Find a food and choose the amount.</DialogDescription>
+          <DialogDescription className="sr-only">{t('picker.desc')}</DialogDescription>
         </DialogHeader>
 
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
@@ -123,7 +126,7 @@ export function FoodPicker({
           {step.name === 'create' && (
             <FoodForm
               prefill={step.prefill}
-              submitLabel="Save & continue"
+              submitLabel={t('picker.saveContinue')}
               onSaved={(food) => setStep({ name: 'amount', food })}
               onCancel={() => setStep({ name: 'browse' })}
             />
@@ -132,7 +135,7 @@ export function FoodPicker({
             <AmountStep
               food={step.food}
               lastAmount={lastAmount(step.food)}
-              addLabel={target.kind === 'diary' ? 'Add' : 'Add to meal'}
+              addLabel={target.kind === 'diary' ? t('common.add') : t('picker.addToMeal')}
               onAdd={(g, keepOpen) => commit(step.food, g, keepOpen)}
               allowContinue={target.kind === 'diary'}
             />
@@ -160,6 +163,7 @@ function Browse({
   onScan: () => void;
   onCreate: () => void;
 }) {
+  const { t } = useI18n();
   const { meals } = useMeals();
   const [tab, setTab] = useState<Tab>('recent');
   const deferred = useDeferredValue(query.trim());
@@ -213,7 +217,7 @@ function Browse({
             onKeyDown={(e) => {
               if (e.key === 'Enter' && results[0]) onPick(results[0]);
             }}
-            placeholder="Search your items…"
+            placeholder={t('picker.searchPlaceholder')}
             className="h-11 pl-9 pr-9 text-base"
             enterKeyHint="search"
             autoComplete="off"
@@ -227,13 +231,13 @@ function Browse({
                 searchRef.current?.focus();
               }}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted"
-              aria-label="Clear search"
+              aria-label={t('picker.clearSearch')}
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
-        <Button variant="outline" size="icon" className="h-11 w-11" onClick={onScan} aria-label="Scan barcode">
+        <Button variant="outline" size="icon" className="h-11 w-11" onClick={onScan} aria-label={t('picker.titleScan')}>
           <ScanLine className="h-5 w-5" />
         </Button>
       </div>
@@ -247,7 +251,7 @@ function Browse({
               ))}
             </List>
           ) : (
-            <p className="py-3 text-center text-sm text-muted-foreground">No match in your items.</p>
+            <p className="py-3 text-center text-sm text-muted-foreground">{t('picker.noMatch')}</p>
           )}
 
           {off?.term === query.trim() ? (
@@ -256,7 +260,7 @@ function Browse({
               {off.loading ? (
                 <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
               ) : off.error ? (
-                <p className="text-center text-sm text-destructive">Search failed. Check your connection and try again.</p>
+                <p className="text-center text-sm text-destructive">{t('picker.searchFailed')}</p>
               ) : off.items.length ? (
                 <List>
                   {off.items.map((p) => (
@@ -267,24 +271,24 @@ function Browse({
                   ))}
                 </List>
               ) : (
-                <p className="text-center text-sm text-muted-foreground">Nothing found.</p>
+                <p className="text-center text-sm text-muted-foreground">{t('picker.nothingFound')}</p>
               )}
             </div>
           ) : (
             <Button variant="outline" className="h-11 w-full" onClick={searchOnline}>
-              <Globe /> Search Open Food Facts for “{query.trim()}”
+              <Globe /> {t('picker.searchOff', { term: query.trim() })}
             </Button>
           )}
           <Button variant="ghost" className="h-11 w-full" onClick={onCreate}>
-            <Plus /> Create “{query.trim()}” manually
+            <Plus /> {t('picker.createManual', { term: query.trim() })}
           </Button>
         </>
       ) : (
         <>
           <div className="flex gap-1.5">
-            <Chip active={effectiveTab === 'recent'} onClick={() => setTab('recent')} disabled={!recent.length}>Recent</Chip>
-            {showMeals && <Chip active={effectiveTab === 'meals'} onClick={() => setTab('meals')}>My meals</Chip>}
-            <Chip active={effectiveTab === 'all'} onClick={() => setTab('all')}>All items</Chip>
+            <Chip active={effectiveTab === 'recent'} onClick={() => setTab('recent')} disabled={!recent.length}>{t('picker.tabRecent')}</Chip>
+            {showMeals && <Chip active={effectiveTab === 'meals'} onClick={() => setTab('meals')}>{t('picker.tabMeals')}</Chip>}
+            <Chip active={effectiveTab === 'all'} onClick={() => setTab('all')}>{t('picker.tabAll')}</Chip>
           </div>
 
           {effectiveTab === 'recent' && (
@@ -305,8 +309,8 @@ function Browse({
                       size="icon"
                       className="h-10 w-10 flex-shrink-0"
                       onClick={() => onQuickAdd(r)}
-                      aria-label={`Add ${round(amount, 1)} g ${r.food.name}`}
-                      title={`Add ${round(amount, 1)} g`}
+                      aria-label={`${t('common.add')} ${round(amount, 1)} g ${r.food.name}`}
+                      title={`${t('common.add')} ${round(amount, 1)} g`}
                     >
                       <Plus className="h-5 w-5" />
                     </Button>
@@ -321,7 +325,7 @@ function Browse({
               <List>
                 {meals.map((meal) => (
                   <button key={meal.id} type="button" onClick={() => onMeal(meal)} className={lineClass}>
-                    <LineText title={meal.name} subtitle={`${meal.foods.length} item${meal.foods.length === 1 ? '' : 's'}`} />
+                    <LineText title={meal.name} subtitle={`${meal.foods.length} ${meal.foods.length === 1 ? t('meals.itemSingular') : t('meals.itemPlural')}`} />
                     <span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
                       {Math.round(meal.totalNutrition.calories)} kcal
                     </span>
@@ -329,9 +333,7 @@ function Browse({
                 ))}
               </List>
             ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No saved meals yet. Use the bookmark button on a meal in your diary to save one.
-              </p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t('picker.noMealsYet')}</p>
             )
           )}
 
@@ -343,7 +345,7 @@ function Browse({
                 ))}
               </List>
             ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">No items yet – scan a barcode or search to add one.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t('picker.noItemsYet')}</p>
             )
           )}
         </>
@@ -361,17 +363,18 @@ function AmountStep({
   onAdd: (grams: number, keepOpen: boolean) => void;
   allowContinue: boolean;
 }) {
+  const { t } = useI18n();
   const [amount, setAmount] = useState(String(round(lastAmount ?? food.servingSize ?? 100, 1)));
   const grams = parseAmount(amount);
   const n = nutritionFor(food, grams);
   const per100 = food.nutritionalInfo;
   const presets = [
-    ...(lastAmount ? [{ label: `${round(lastAmount, 1)} g · last`, value: lastAmount }] : []),
-    { label: `${round(food.servingSize, 1)} g · portion`, value: food.servingSize },
+    ...(lastAmount ? [{ label: `${round(lastAmount, 1)} g · ${t('picker.last')}`, value: lastAmount }] : []),
+    { label: `${round(food.servingSize, 1)} g · ${t('picker.portion')}`, value: food.servingSize },
     { label: '50 g', value: 50 },
     { label: '100 g', value: 100 },
     { label: '200 g', value: 200 },
-    ...(food.totalWeight > 0 && food.totalWeight <= 1000 ? [{ label: `${round(food.totalWeight, 1)} g · pack`, value: food.totalWeight }] : []),
+    ...(food.totalWeight > 0 && food.totalWeight <= 1000 ? [{ label: `${round(food.totalWeight, 1)} g · ${t('picker.pack')}`, value: food.totalWeight }] : []),
   ];
 
   return (
@@ -379,28 +382,28 @@ function AmountStep({
       <div>
         <h3 className="text-lg font-semibold leading-snug">{food.name}</h3>
         <p className="text-sm text-muted-foreground">
-          {[food.brand, `per 100 g: ${Math.round(per100.calories)} kcal · P ${round(per100.protein, 1)} · C ${round(per100.carbs, 1)} · F ${round(per100.fat, 1)}`]
+          {[food.brand, `${t('picker.per100g')}: ${Math.round(per100.calories)} kcal · P ${round(per100.protein, 1)} · C ${round(per100.carbs, 1)} · F ${round(per100.fat, 1)}`]
             .filter(Boolean)
             .join(' — ')}
         </p>
       </div>
 
-      <AmountInput value={amount} onChange={setAmount} unit={food.servingUnit} presets={presets} autoFocus onSubmit={() => grams > 0 && onAdd(grams, false)} />
+      <AmountInput value={amount} onChange={setAmount} unit={food.servingUnit} presets={presets} onSubmit={() => grams > 0 && onAdd(grams, false)} />
 
       <div className="flex items-center justify-between rounded-lg bg-gray-50 p-3">
         <MacroPills calories={n.calories} protein={n.protein} carbs={n.carbs} fat={n.fat} />
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {costFor(food, grams).toFixed(2)} {food.price.currency}
+        <span className="whitespace-nowrap text-sm font-medium text-gray-700 tabular-nums">
+          {formatPrice(costFor(food, grams), food.price.currency)}
         </span>
       </div>
       {food.totalWeight <= 0 || food.price.amount <= 0 ? (
-        <p className="-mt-3 text-xs text-muted-foreground">No price stored for this item – edit it under Items to track cost.</p>
+        <p className="-mt-3 text-xs text-muted-foreground">{t('picker.noPriceHint')}</p>
       ) : null}
 
       <div className="flex gap-2">
         {allowContinue && (
           <Button variant="outline" className="h-12" disabled={grams <= 0} onClick={() => onAdd(grams, true)}>
-            Add & more
+            {t('picker.addMore')}
           </Button>
         )}
         <Button className="h-12 flex-1 text-base" disabled={grams <= 0} onClick={() => onAdd(grams, false)}>

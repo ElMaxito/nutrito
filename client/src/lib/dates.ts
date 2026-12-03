@@ -1,3 +1,5 @@
+import { dateLocale, getLang, translate, type Lang } from './i18n';
+
 /**
  * Day handling. A "day key" is a local calendar date formatted as YYYY-MM-DD.
  *
@@ -55,15 +57,15 @@ export function formatDayShort(key: DayKey): string {
   return `${d}.${m}.${y.slice(2)}`;
 }
 
-/** "Today", "Yesterday", "Tomorrow" or a weekday name. */
-export function relativeDayLabel(key: DayKey, today: DayKey = todayKey()): string | null {
+/** "Today", "Yesterday", "Tomorrow" (localized) or null. */
+export function relativeDayLabel(key: DayKey, today: DayKey = todayKey(), lang: Lang = getLang()): string | null {
   const diff = daysBetween(today, key);
-  if (diff === 0) return 'Today';
-  if (diff === -1) return 'Yesterday';
-  if (diff === 1) return 'Tomorrow';
+  if (diff === 0) return translate(lang, 'date.today');
+  if (diff === -1) return translate(lang, 'date.yesterday');
+  if (diff === 1) return translate(lang, 'date.tomorrow');
   return null;
 }
 
-export function weekdayShort(key: DayKey): string {
-  return dayStart(key).toLocaleDateString(undefined, { weekday: 'short' });
+export function weekdayShort(key: DayKey, lang: Lang = getLang()): string {
+  return dayStart(key).toLocaleDateString(dateLocale(lang), { weekday: 'short' });
 }

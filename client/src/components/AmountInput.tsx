@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Input } from '@/components/ui/input';
 import { round } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /**
@@ -18,6 +19,7 @@ export function AmountInput({
   onSubmit?: () => void;
   id?: string;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!autoFocus) return;
@@ -41,7 +43,7 @@ export function AmountInput({
           onKeyDown={(e) => e.key === 'Enter' && onSubmit?.()}
           onFocus={(e) => e.target.select()}
           className="h-12 w-32 text-center text-xl font-semibold tabular-nums"
-          aria-label="Amount"
+          aria-label={t('entry.amountAria')}
         />
         <span className="text-lg text-muted-foreground">{unit}</span>
       </div>
