@@ -2,7 +2,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ElMaxito/nutrito)
 
-**A free-for-life meal & calorie tracker that also tracks your food budget.**
+**A free-for-life meal & calorie tracker that also tracks your food spend, if you want.**
 Fast, mobile-first, open source (MIT), no ads, no paywalled barcode scanner — and your data stays yours.
 
 **Try it right now:** [maxito.net/nutrito](https://maxito.net/nutrito) (works right in your browser with no account, or deploy your own free cloud copy below).
