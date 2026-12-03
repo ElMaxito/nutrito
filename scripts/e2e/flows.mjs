@@ -1,20 +1,10 @@
-import { existsSync, mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { BASE, SHOTS as OUT, finish, launch, mobile, step, watch } from './lib.mjs';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:8788';
-// Use a preinstalled Chromium when available (e.g. Claude Code cloud), else Playwright's own.
-const exe = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const OUT = new URL('./shots/', import.meta.url).pathname;
-mkdirSync(OUT, { recursive: true });
-
-const browser = await chromium.launch(exe ? { executablePath: exe } : {});
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const browser = await launch();
+const ctx = await browser.newContext(mobile);
 const page = await ctx.newPage();
-const errors = [];
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-page.on('pageerror', (e) => errors.push(String(e)));
+const errors = watch(page);
 const shot = (name) => page.screenshot({ path: `${OUT}${name}.png` });
-const step = (s) => console.log('•', s);
 
 await page.goto(`${BASE}/diary`);
 await page.getByText('Nudeln Pasta aus 100% Kichererbsen').waitFor();
@@ -93,7 +83,7 @@ step('previous day navigation');
 await page.getByRole('button', { name: 'Today', exact: true }).click();
 
 // Other tabs
-for (const [tab, name, wait] of [['Progress', '08-progress', 'Calories per day'], ['Meals', '09-meals', 'Kichererbsen-Pasta mit Tofu'], ['Items', '10-items', 'Haferflocken zart']]) {
+for (const [tab, name, wait] of [['Progress', '08-progress', 'Calories per day'], ['Meals', '09-meals', 'Red lentil dal'], ['Items', '10-items', 'Haferflocken zart']]) {
   await page.getByRole('link', { name: tab }).click();
   await page.getByText(wait).first().waitFor();
   await page.waitForTimeout(900);
@@ -115,7 +105,7 @@ await page.keyboard.press('Escape');
 
 // Meals → add to diary
 await page.getByRole('link', { name: 'Meals' }).click();
-await page.getByRole('button', { name: 'Add to diary' }).click();
+await page.getByRole('button', { name: 'Add to diary' }).first().click();
 await page.getByRole('dialog').getByRole('button', { name: 'Snacks', exact: true }).click();
 await page.getByRole('button', { name: 'Add to Snacks' }).click();
 await page.getByRole('link', { name: 'Diary' }).click();
@@ -129,6 +119,5 @@ await page.setViewportSize({ width: 1280, height: 900 });
 await page.waitForTimeout(500);
 await shot('14-desktop');
 
-console.log('\nconsole errors:', errors.length ? errors : 'none');
-if (errors.length) process.exitCode = 1;
+finish(errors);
 await browser.close();
