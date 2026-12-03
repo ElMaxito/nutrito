@@ -62,12 +62,17 @@ await userMenu(page).waitFor();
 assert.equal((await fetch(`${BASE}/api/auth/status`).then((r) => r.json())).hasUsers, true);
 step('first visitor became the owner and landed on /diary');
 
+// Verify CSP and security headers are actually served on the app shell.
+const rootRes = await fetch(`${BASE}/`);
+assert.ok(rootRes.headers.get('content-security-policy')?.includes("default-src 'self'"), 'missing CSP header on /');
+assert.equal(rootRes.headers.get('x-frame-options'), 'DENY', 'missing X-Frame-Options header on /');
+
 // Sign-ups are closed after setup.
 const closed = await fetch(`${BASE}/api/auth/setup`, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'x@example.com', password: 'whatever long' }),
 });
-assert.ok(closed.status >= 400 && closed.status < 500, `second setup must be refused, got ${closed.status}`);
-step(`a second setup is refused (${closed.status})`);
+assert.equal(closed.status, 403, `second setup must be refused with 403, got ${closed.status}`);
+step(`a second setup is refused (${closed.status}) and security headers are served`);
 
 // ── 2. Add item (currency is remembered), log it, export, delete, restore ──────────────────
 await page.getByRole('link', { name: 'Items' }).click();
@@ -189,7 +194,7 @@ const reuse = await fetch(`${BASE}/api/auth/register`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ email: 'third@example.com', password: 'yet another passphrase', inviteCode: new URL(inviteLink).searchParams.get('invite') }),
 });
-assert.ok(reuse.status >= 400 && reuse.status < 500, `a used invite must be refused, got ${reuse.status}`);
+assert.equal(reuse.status, 403, `a used invite must be refused with 403, got ${reuse.status}`);
 step(`a used invite is refused (${reuse.status})`);
 
 // ── 4. Sign out and back in ────────────────────────────────────────────────────────────────

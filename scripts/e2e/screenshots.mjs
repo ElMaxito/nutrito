@@ -1,9 +1,10 @@
 // Captures the README screenshots (390×844 @2x) into docs/screenshots/.
 // Run on a FRESH database right after seed.mjs: node scripts/e2e/seed.mjs && node scripts/e2e/screenshots.mjs
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { BASE, finish, launch, mobile, step, watch } from './lib.mjs';
 
-const OUT = new URL('../../docs/screenshots/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('../../docs/screenshots/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
 
 const browser = await launch();

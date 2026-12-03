@@ -415,7 +415,7 @@ route('DELETE', '/weights/:id', async ({ env, user, params }) => {
 
 // ---------------------------------------------------------------- import / export
 
-/** Bulk import (e.g. from the old Firebase backend). Safe to run repeatedly. */
+/** Bulk JSON backup import. Safe to run repeatedly (idempotent). */
 route('POST', '/import', async ({ req, env, user }) => {
   const b = await body(req);
   const now = Date.now();

@@ -27,8 +27,7 @@ Nutrition and weight logs are personal health data, so the defaults are conserva
   acts as its owner but cannot manage invites, tokens or the password. Revoke them in *Household & Account*.
 - **CSRF:** writes authenticated by cookie must come from the app's own origin (`Origin` /
   `Sec-Fetch-Site` are checked) and must be `application/json`. Bearer tokens are not affected.
-- **Browser hardening:** a strict `Content-Security-Policy` (only `'self'` plus the Open Food Facts API),
-  `X-Frame-Options: DENY`, `nosniff`, a restrictive `Referrer-Policy` and `Permissions-Policy`.
+- **Browser hardening:** a restrictive `Content-Security-Policy` on the app (limiting scripts/connect to `'self'`, `'wasm-unsafe-eval'` for the barcode decoder, and the Open Food Facts API), `X-Frame-Options: DENY`, `nosniff`, a restrictive `Referrer-Policy` and `Permissions-Policy`.
 - **Access mode:** with Cloudflare Access configured, the Worker verifies the Access JWT on every request
   (signature, audience, issuer, expiry).
 - **Privacy:** no analytics, no telemetry, no third-party scripts. Your data stays in your own D1 database.

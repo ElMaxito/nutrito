@@ -1,9 +1,10 @@
 // Shared helpers for the browser E2E scripts.
 import { existsSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 export const BASE = process.env.BASE_URL ?? 'http://localhost:8788';
-export const SHOTS = new URL('./shots/', import.meta.url).pathname;
+export const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
 mkdirSync(SHOTS, { recursive: true });
 
 /** Chromium to drive: CHROMIUM_PATH, a preinstalled one, Playwright's own, or system Chrome. */
