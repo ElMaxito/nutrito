@@ -4,61 +4,45 @@ Everything runs on Cloudflare's free tier:
 
 | Piece | Cloudflare product |
 | --- | --- |
-| Web app (static files) | **Pages** |
-| API (`/api/*`, see `functions/` and `server/`) | **Pages Functions** |
+| Web app (static files in `dist/`) | **Workers Static Assets** |
+| API (`/api/*`, see `server/worker.ts`) | **Worker** (same one that serves the assets) |
 | Database | **D1** (SQLite) – tables are created automatically on first use |
 | Login | **Zero Trust → Access** (free for up to 50 users) |
 
-## Two backends, picked automatically
+One Worker serves both: `/api/*` runs the router in `server/`, everything else is the
+built SPA (`wrangler.jsonc`, `not_found_handling: single-page-application`).
 
-On start-up the app calls `/api/me`:
+## 1. Deploy
 
-- **Cloudflare** (this guide): the Pages Functions answer → data lives in D1, login via Cloudflare Access.
-- **Firebase fallback**: no API on the host (e.g. the existing **Vercel** deployment, `vercel.json`)
-  → the app talks to the original Firestore collections directly and signs in with Google.
-  Same UI, same data format as the previous version, nothing to configure.
+`wrangler.jsonc` deliberately has **no `database_id`**, so Cloudflare's *Deploy to Cloudflare*
+flow creates the D1 database `nutrito` for you. No migrations to run.
 
-So pushing to `main` keeps the Vercel + Firebase deployment working, and connecting the
-same repository to Cloudflare Pages gives you the Cloudflare version. When you have moved
-over (step 5), the Vercel project can be removed.
+**Connect the repository (recommended):** Dashboard → **Workers & Pages → Create → Import a repository**,
+pick this repo.
 
-## 1. Create the database
-
-Dashboard → **Storage & Databases → D1 → Create database**, name it `nutrito`.
-(CLI: `npx wrangler d1 create nutrito`.) No migrations to run.
-
-## 2. Connect the repository
-
-Dashboard → **Workers & Pages → Create → Pages → Connect to Git**, pick this repo.
-
-- Framework preset: **None**
 - Build command: `npm run build`
-- Build output directory: `dist`
+- Deploy command: `npx wrangler deploy`
 - Environment variable (optional): `NODE_VERSION` = `22`
 
-Every push to the production branch deploys; other branches get preview URLs.
+Every push to the production branch deploys.
 
-## 3. Bind the database
+**From the CLI** (personal deploy with an existing database): copy `wrangler.jsonc` to
+`wrangler.local.jsonc` (git-ignored), add your `database_id` under `d1_databases`, then
+`npx wrangler deploy -c wrangler.local.jsonc` (after `npm run build`). With the default
+config, `npm run deploy` builds and deploys.
 
-Pages project → **Settings → Bindings → Add → D1 database**
-
-- Variable name: `DB`
-- Database: `nutrito`
-
-Add it for **Production** and **Preview**, then redeploy (Deployments → ⋯ → Retry).
-
-## 4. Put it behind Cloudflare Access
+## 2. Put it behind Cloudflare Access
 
 Zero Trust → **Access → Applications → Add an application → Self-hosted**
 
-- Application domain: your custom domain (recommended), plus `<project>.pages.dev`
-  and `*.<project>.pages.dev` so preview URLs are protected too.
+- Application domain: your custom domain (recommended), plus `<worker>.<account>.workers.dev`
+  so the default URL is protected too.
 - Policy: *Allow* → Include → *Emails* → your address(es).
 - After saving, copy the **Application Audience (AUD) Tag** (application → Overview).
 - Your **team domain** is shown under Zero Trust → Settings → Custom Pages
   (`<team>.cloudflareaccess.com`).
 
-Pages project → **Settings → Variables and Secrets** (Production and Preview):
+Worker → **Settings → Variables and Secrets**:
 
 | Name | Value |
 | --- | --- |
@@ -72,14 +56,10 @@ issuer, expiry), so a request that somehow bypasses Access is rejected too.
 > belongs to one user and **anyone who can reach the URL can read and change it** –
 > only do this for a local or otherwise private deployment.
 
-## 5. Bring over your Firebase data (one time)
+## 3. Import a backup
 
-Open the app → account menu (top right) → **Import from Firebase** → sign in with
-the Google account you used before. Diary, meals, items, goals and weight are
-copied; running it twice does not create duplicates.
-
-If Google sign-in fails with `auth/unauthorized-domain`, add the app's domain in the
-Firebase console → Authentication → Settings → Authorized domains.
+Account menu → **Import backup** (JSON import is being built, see the roadmap). Until then,
+`POST /api/import` accepts the same shapes as `GET /api/export`.
 
 ## Letting an agent or script use the API
 
@@ -87,7 +67,7 @@ Firebase console → Authentication → Settings → Authorized domains.
    Client ID and Secret.
 2. In the Access application, add a policy with action **Service Auth** that
    includes that service token.
-3. Set `SERVICE_TOKEN_OWNER` = your email in the Pages variables so the token acts
+3. Set `SERVICE_TOKEN_OWNER` = your email in the Worker variables so the token acts
    on your data (otherwise it gets its own empty account).
 4. Call the API with the headers `CF-Access-Client-Id` and `CF-Access-Client-Secret`:
 
@@ -119,7 +99,7 @@ curl -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" \
 npm install
 npm run dev:api   # builds, then serves app + API + a local D1 on http://localhost:8788
 npm run dev       # optional: Vite with hot reload on :5173, proxies /api to :8788
-npm test          # unit tests (nutrition math, dates, auth verification, Firestore mapping)
+npm test          # unit tests (nutrition math, dates, auth verification)
 npm run e2e       # browser flows against dev:api (fresh .wrangler/state)
 npm run check     # type-check app and server
 ```

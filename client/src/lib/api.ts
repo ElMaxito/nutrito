@@ -5,15 +5,7 @@ export class ApiError extends Error {
   }
 }
 
-export type Backend = 'cloudflare' | 'firebase';
-
-// Which backend answers the calls: the Cloudflare API (Pages Functions + D1)
-// when this deployment has one, otherwise the Firebase fallback, which serves
-// the same calls from Firestore in the browser. Chosen at start-up (lib/auth).
-let backend: Backend = 'cloudflare';
-export const setBackend = (b: Backend) => void (backend = b);
-
-/** Call the Cloudflare API over HTTP. */
+/** Call the API (Cloudflare Worker + D1) over HTTP. */
 export async function fetchApi<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -32,7 +24,7 @@ export async function fetchApi<T = unknown>(method: string, path: string, body?:
   if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
     throw new ApiError(401, 'Your session expired – sign in again.', 'signin');
   }
-  // No JSON at all means there is no API on this deployment (e.g. static hosting).
+  // No JSON at all means there is no API on this deployment (e.g. static-only hosting).
   if (!res.headers.get('content-type')?.includes('application/json')) {
     throw new ApiError(res.status, 'No API on this deployment.', 'no_api');
   }
@@ -41,13 +33,7 @@ export async function fetchApi<T = unknown>(method: string, path: string, body?:
   return data as T;
 }
 
-export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-  if (backend === 'firebase') {
-    const firebase = await import('./backend/firebase');
-    return (await firebase.handle(method, path, body)) as T;
-  }
-  return fetchApi<T>(method, path, body);
-}
+export const api = fetchApi;
 
 export const get = <T>(path: string) => api<T>('GET', path);
 export const put = <T>(path: string, body: unknown) => api<T>('PUT', path, body);

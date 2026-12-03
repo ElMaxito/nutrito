@@ -9,9 +9,8 @@ export function reportError(error: unknown, message = 'Something went wrong') {
 }
 
 /**
- * Firestore write promises only resolve once the server acknowledges them
- * (never, while offline). The local cache is updated immediately, so we don't
- * block the UI on them – we only surface failures.
+ * Fire-and-forget for writes: the local cache is updated immediately (optimistic),
+ * so we don't block the UI on the request – we only surface failures.
  */
 export function background(promise: Promise<unknown>, message?: string) {
   promise.catch((e) => reportError(e, message ?? 'Could not save your change'));
