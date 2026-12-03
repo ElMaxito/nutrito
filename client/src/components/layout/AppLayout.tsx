@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { AccountDialog } from '@/components/AccountDialog';
 import { BottomNavigation } from './BottomNavigation';
+import { InstallPrompt } from './InstallPrompt';
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -50,7 +51,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
         id="main-scroll"
         className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-gradient-to-br from-green-50/50 via-blue-50/50 to-green-100/50"
       >
-        <div className="mx-auto max-w-3xl px-3 pb-6 pt-3 sm:px-6">{children}</div>
+        <div className="mx-auto max-w-3xl px-3 pb-6 pt-3 sm:px-6">
+          <InstallPrompt />
+          {children}
+        </div>
       </main>
 
       <BottomNavigation />
