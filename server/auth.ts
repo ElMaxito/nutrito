@@ -2,7 +2,7 @@ import { HttpError, type Env, type User } from './env';
 
 // Cloudflare Access puts a signed JWT on every request that passed the
 // Access policy. We verify it ourselves so that requests which bypass Access
-// (e.g. an unprotected *.pages.dev preview URL) are rejected.
+// (e.g. an unprotected *.workers.dev URL) are rejected.
 // https://developers.cloudflare.com/cloudflare-one/identity/authorization-cookie/validating-json/
 
 interface Jwk extends JsonWebKey {

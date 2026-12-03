@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers
+# Cloudflare Workers Static Assets response headers
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
