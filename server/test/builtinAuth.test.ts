@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle } from '../api';
 import { hashPassword, verifyPassword } from '../auth';
 import type { Env } from '../env';
@@ -276,6 +276,34 @@ describe('account', () => {
     expect(changed.setCookie).toMatch(/^nutrito_session=/);
     expect((await c.call('GET', '/api/me')).status).toBe(200);
     expect((await client().call('GET', '/api/me', undefined, { cookie: olderCookie })).status).toBe(401);
+  });
+
+  it('silently refreshes the 30-day session cookie on /api/me once <15 days remain', async () => {
+    const start = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      const { c } = await setup();
+      const originalCookie = c.cookie;
+
+      // Fresh cookie (>15 days left): no Set-Cookie emitted.
+      const day0 = await c.call('GET', '/api/me');
+      expect(day0.status).toBe(200);
+      expect(day0.setCookie).toBeNull();
+
+      // Advance 16 days (<15 days left): /api/me silently issues a fresh 30-day cookie.
+      vi.spyOn(Date, 'now').mockReturnValue(start + 16 * 86_400_000);
+      const day16 = await c.call('GET', '/api/me');
+      expect(day16.status).toBe(200);
+      expect(day16.setCookie).toMatch(/^nutrito_session=/);
+      expect(c.cookie).not.toBe(originalCookie);
+
+      // Advance to day 40 (past the original 30-day expiry): refreshed cookie works, original expired.
+      vi.spyOn(Date, 'now').mockReturnValue(start + 40 * 86_400_000);
+      expect((await c.call('GET', '/api/me')).status).toBe(200);
+      expect((await client().call('GET', '/api/me', undefined, { cookie: originalCookie })).status).toBe(401);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 

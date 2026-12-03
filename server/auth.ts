@@ -211,18 +211,32 @@ export async function sessionCookie(request: Request, env: Env, userId: string, 
 
 export const clearSessionCookie = (request: Request) => cookie(request, '', 0);
 
-/** The user id & password version inside a valid, unexpired session cookie, else null. */
-async function readSession(request: Request, env: Env): Promise<{ uid: string; pv: string } | null> {
+/** The user id, password version & expiry inside a valid, unexpired session cookie, else null. */
+async function readSession(request: Request, env: Env): Promise<{ uid: string; pv: string; exp: number } | null> {
   const value = readCookie(request.headers.get('Cookie'), COOKIE);
   const [payload, sig] = value?.split('.') ?? [];
   if (!payload || !sig) return null;
   try {
     if (!(await crypto.subtle.verify('HMAC', await hmacKey(env), b64urlDecode(sig), enc.encode(payload)))) return null;
     const { uid, pv, exp } = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
-    return typeof uid === 'string' && typeof pv === 'string' && typeof exp === 'number' && exp > Date.now() / 1000 ? { uid, pv } : null;
+    return typeof uid === 'string' && typeof pv === 'string' && typeof exp === 'number' && exp > Date.now() / 1000
+      ? { uid, pv, exp }
+      : null;
   } catch {
     return null;
   }
+}
+
+/** Sliding session renewal: returns a fresh 30-day Set-Cookie when less than half the TTL remains. */
+export async function maybeRefreshSessionCookie(request: Request, env: Env, user: User): Promise<string | null> {
+  if (user.mode !== 'builtin' || user.viaToken) return null;
+  const session = await readSession(request, env);
+  if (!session || session.uid !== user.id) return null;
+  const remaining = session.exp - Math.floor(Date.now() / 1000);
+  if (remaining >= SESSION_TTL / 2) return null;
+  const row = await env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`).bind(user.id).first<{ password_hash: string }>();
+  if (!row || !safeEqual(enc.encode(session.pv), enc.encode(await passwordVersion(row.password_hash)))) return null;
+  return sessionCookie(request, env, user.id, row.password_hash);
 }
 
 // ---------------------------------------------------------------- built-in authentication

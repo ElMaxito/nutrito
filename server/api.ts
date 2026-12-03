@@ -1,6 +1,6 @@
 import {
-  authenticate, authMode, checkEmail, checkPassword, clearSessionCookie, hashPassword, randomToken, sessionCookie, sha256Hex,
-  verifyPassword,
+  authenticate, authMode, checkEmail, checkPassword, clearSessionCookie, hashPassword, maybeRefreshSessionCookie,
+  randomToken, sessionCookie, sha256Hex, verifyPassword,
 } from './auth';
 import { HttpError, type Env, type User } from './env';
 import { ensureSchema } from './schema';
@@ -52,7 +52,11 @@ async function batch(db: D1Database, stmts: D1PreparedStatement[], size = 100) {
 
 // ---------------------------------------------------------------- account
 
-route('GET', '/me', async ({ user }) => ({ id: user.id, email: user.email, authMode: user.mode, role: user.role }));
+route('GET', '/me', async ({ req, env, user, headers }) => {
+  const refreshed = await maybeRefreshSessionCookie(req, env, user);
+  if (refreshed) headers.append('Set-Cookie', refreshed);
+  return { id: user.id, email: user.email, authMode: user.mode, role: user.role };
+});
 
 // ---------------------------------------------------------------- built-in sign-in
 // Only active when neither Cloudflare Access nor AUTH_DISABLED is configured.

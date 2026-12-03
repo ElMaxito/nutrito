@@ -104,6 +104,7 @@ export default function DiaryPage() {
           ready ? (
             <MealSection
               key={mealType}
+              day={day}
               meal={view.meals[mealType]}
               onAdd={onAdd}
               onEdit={onEdit}

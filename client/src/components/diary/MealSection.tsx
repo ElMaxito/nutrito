@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { BookmarkPlus, ChevronDown, ChevronRight, History, Plus, ScanLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MEAL_LABELS, type MealType } from '@/data/types';
@@ -9,6 +9,7 @@ import { FoodRow } from './FoodRow';
 import { MACRO_COLORS } from './MacroPills';
 
 interface Props {
+  day: string;
   meal: MealView;
   onAdd: (mealType: MealType, mode?: 'search' | 'scan') => void;
   onEdit: (entry: MealEntry, mealType: MealType) => void;
@@ -16,9 +17,15 @@ interface Props {
   onPrevious: (mealType: MealType) => void;
 }
 
-export const MealSection = memo(function MealSection({ meal, onAdd, onEdit, onSaveAsMeal, onPrevious }: Props) {
-  const [collapsed, setCollapsed] = useLocalState(`nutrito:collapsed:${meal.mealType}`, false);
+export const MealSection = memo(function MealSection({ day, meal, onAdd, onEdit, onSaveAsMeal, onPrevious }: Props) {
+  const [collapsedWhenFilled, setCollapsedWhenFilled] = useLocalState(`nutrito:collapsed:${meal.mealType}`, false);
+  const [expandedWhenEmpty, setExpandedWhenEmpty] = useState(false);
   const hasItems = meal.entries.length > 0;
+  useEffect(() => {
+    setExpandedWhenEmpty(false);
+  }, [day, hasItems]);
+  const collapsed = hasItems ? collapsedWhenFilled : !expandedWhenEmpty;
+  const toggle = () => (hasItems ? setCollapsedWhenFilled(!collapsedWhenFilled) : setExpandedWhenEmpty((v) => !v));
   const n = meal.nutrition;
 
   return (
@@ -26,7 +33,7 @@ export const MealSection = memo(function MealSection({ meal, onAdd, onEdit, onSa
       <div className="flex items-center gap-1 py-3 pl-1 pr-3 sm:px-4">
         <button
           type="button"
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={toggle}
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left sm:gap-3"
           aria-expanded={!collapsed}
         >
