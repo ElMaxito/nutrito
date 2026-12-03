@@ -1,74 +1,104 @@
 # Deploying Nutrito on Cloudflare
 
-Everything runs on Cloudflare's free tier:
+Everything runs on Cloudflare's free tier, in a single Worker:
 
 | Piece | Cloudflare product |
 | --- | --- |
-| Web app (static files in `dist/`) | **Workers Static Assets** |
-| API (`/api/*`, see `server/worker.ts`) | **Worker** (same one that serves the assets) |
-| Database | **D1** (SQLite) – tables are created automatically on first use |
-| Login | **Built-in** email + password (zero config), or **Zero Trust → Access** (free for up to 50 users) |
+| Web app (the built files in `dist/`) | **Workers Static Assets** |
+| API (`/api/*`, see `server/worker.ts`) | **Worker** (the same one that serves the assets) |
+| Database | **D1** (SQLite) – tables are created automatically on first use, nothing to migrate |
+| Sign-in | **Built-in** email + password (zero config), or **Zero Trust → Access** |
 
-One Worker serves both: `/api/*` runs the router in `server/`, everything else is the
-built SPA (`wrangler.jsonc`, `not_found_handling: single-page-application`).
+`/api/*` runs the router in `server/`; everything else is the single-page app
+(`wrangler.jsonc`, `not_found_handling: single-page-application`). **No environment variable is required.**
 
-## 1. Deploy
+## 1. One-click deploy (recommended)
 
-`wrangler.jsonc` deliberately has **no `database_id`**, so Cloudflare's *Deploy to Cloudflare*
-flow creates the D1 database `nutrito` for you. No migrations to run.
+1. Click **Deploy to Cloudflare** in the [README](../README.md). Sign in to (or create) a free Cloudflare account.
+2. Cloudflare copies the repository to your GitHub account, creates the D1 database `nutrito` and deploys the Worker.
+   (`wrangler.jsonc` deliberately has no `database_id`, which is what lets the button provision one.)
+3. Open the Worker URL (`https://nutrito.<your-subdomain>.workers.dev`). **The first visitor creates the
+   owner account** – do it right away; sign-ups are closed afterwards.
+4. Account menu → **Household & Account** → **Create invite link** and send it to your partner. The link works once,
+   for 7 days. They get their own private diary; the food catalog is shared.
+5. Optional: add a custom domain under the Worker's *Settings → Domains & Routes*, and install the app to your Home Screen.
 
-**Connect the repository (recommended):** Dashboard → **Workers & Pages → Create → Import a repository**,
-pick this repo.
+Every push to your fork's production branch redeploys.
 
-- Build command: `npm run build`
-- Deploy command: `npx wrangler deploy`
-- Environment variable (optional): `NODE_VERSION` = `22`
+## 2. Deploy from the command line
 
-Every push to the production branch deploys.
+```bash
+git clone https://github.com/ElMaxito/nutrito.git && cd nutrito
+npm install
+npx wrangler login
+npx wrangler d1 create nutrito          # prints a database_id
+```
 
-**From the CLI** (personal deploy with an existing database): copy `wrangler.jsonc` to
-`wrangler.local.jsonc` (git-ignored), add your `database_id` under `d1_databases`, then
-`npx wrangler deploy -c wrangler.local.jsonc` (after `npm run build`). With the default
-config, `npm run deploy` builds and deploys.
+Copy `wrangler.jsonc` to `wrangler.local.jsonc` (git-ignored) and add the id to the D1 binding:
 
-## 2. Sign-in
+```jsonc
+"d1_databases": [{ "binding": "DB", "database_name": "nutrito", "database_id": "<the id from above>" }]
+```
 
-Nutrito picks the sign-in method from the Worker variables:
+```bash
+npm run build
+npx wrangler deploy -c wrangler.local.jsonc
+```
+
+(With the untouched `wrangler.jsonc`, `npm run deploy` builds and deploys and lets Wrangler create the database.)
+Set the optional secret below with `npx wrangler secret put SESSION_SECRET -c wrangler.local.jsonc`.
+
+## 3. Sign-in
+
+Nutrito picks the mode from the Worker variables:
 
 | Variables set | Mode |
 | --- | --- |
-| `CF_ACCESS_TEAM_DOMAIN` **and** `CF_ACCESS_AUD` | Cloudflare Access (below) |
-| `AUTH_DISABLED` = `true` | No sign-in, one shared user (local development only) |
-| nothing | **Built-in sign-in** |
+| `CF_ACCESS_TEAM_DOMAIN` **and** `CF_ACCESS_AUD` | Cloudflare Access (section 5) |
+| `AUTH_DISABLED` = `true` | No sign-in, one shared user – **local development only** |
+| nothing | **Built-in sign-in** (default) |
 
-### Built-in sign-in (default, nothing to configure)
+### Built-in sign-in
 
-Open the deployed URL: the **first visitor creates the owner account** (so do that right
-after deploying). Sign-ups are then closed. Account menu → **Household & Account**:
+- **Owner** – created by the first visitor. Only the owner can create invite links.
+- **Invite links** – single-use, valid 7 days. Each member has a private diary, meals, goal and weights.
+- **API tokens** – account menu → *Household & Account* → *API tokens* (section 6).
+- **Change password** – same dialog.
 
-- **Invite links** – single-use, valid 7 days; the invitee gets a private diary of their
-  own, the food catalog is shared. Only the owner can invite.
-- **API tokens** – for scripts and agents: `curl -H "Authorization: Bearer ntr_…" https://<your-app>/api/entries?from=2026-01-01`.
-  A token acts as the account that created it (it can't manage invites, tokens or the password).
-- **Change password**.
+Passwords are PBKDF2-SHA256 hashes; sessions are 30-day signed `HttpOnly` cookies. Details in [SECURITY.md](../SECURITY.md).
 
-Passwords are stored as PBKDF2-SHA256 hashes; sessions are 30-day signed `HttpOnly` cookies.
-The signing key is generated on first use and kept in the database; set a `SESSION_SECRET`
-secret to manage it yourself (changing it signs everyone out).
+### Optional: `SESSION_SECRET`
 
-### Cloudflare Access (optional)
+The cookie-signing key is generated on first use and stored in the database. To manage it yourself, set a
+Worker **secret** named `SESSION_SECRET` (for example `openssl rand -base64 48`). Changing it signs everyone out.
 
-Use this to put an identity provider (Google, GitHub, SSO …) in front of Nutrito.
+### Recommended for public URLs: rate-limit sign-in
 
+The Worker does not throttle sign-in attempts itself. In the Cloudflare dashboard open your zone →
+**Security → WAF → Rate limiting rules** and add a rule for requests whose **URI Path starts with `/api/auth/`**,
+for example 10 requests per minute per IP address with action *Block*. (This needs the Worker on a custom domain
+in your zone.) Alternatively use Cloudflare Access.
+
+## 4. Backups
+
+Account menu → **Export my data** downloads everything you own as JSON (diary, meals, weights, goal and the
+product catalog). Account menu → **Import backup** restores such a file; importing is idempotent, so running it twice
+is safe. The same data works with `GET /api/export` and `POST /api/import`.
+
+## 5. Optional: Cloudflare Access instead of built-in sign-in
+
+Use Access to put an identity provider (Google, GitHub, one-time PIN, SSO …) in front of Nutrito. Zero Trust is free
+for up to 50 users, but Cloudflare asks for a payment method when you first enable it.
 
 Zero Trust → **Access → Applications → Add an application → Self-hosted**
 
-- Application domain: your custom domain (recommended), plus `<worker>.<account>.workers.dev`
-  so the default URL is protected too.
+- Application domain: your custom domain (recommended) **and** `<worker>.<account>.workers.dev`, so the default URL is protected too.
 - Policy: *Allow* → Include → *Emails* → your address(es).
-- After saving, copy the **Application Audience (AUD) Tag** (application → Overview).
-- Your **team domain** is shown under Zero Trust → Settings → Custom Pages
-  (`<team>.cloudflareaccess.com`).
+- **Bypass the PWA files.** Browsers fetch the manifest and icons without credentials, so installing the
+  app to the Home Screen fails behind a login page. Add a second application (or policy) with action **Bypass**
+  for the paths `/manifest.webmanifest`, `/32.png`, `/64.png`, `/128.png`, `/256.png`, `/512.png`.
+- Copy the application's **Audience (AUD) tag** (application → Overview). Your **team domain** is under
+  Zero Trust → Settings → Custom Pages (`<team>.cloudflareaccess.com`).
 
 Worker → **Settings → Variables and Secrets**:
 
@@ -76,67 +106,75 @@ Worker → **Settings → Variables and Secrets**:
 | --- | --- |
 | `CF_ACCESS_TEAM_DOMAIN` | `<team>.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | the AUD tag |
+| `SERVICE_TOKEN_OWNER` | optional: your email, so Access service tokens act on your data |
 
-Redeploy. The API verifies the Access JWT on every request (signature, audience,
-issuer, expiry), so a request that somehow bypasses Access is rejected too.
+Redeploy. The API verifies the Access JWT on every request (signature, audience, issuer, expiry), so a request that
+somehow bypasses Access is rejected too.
 
-> Without Access you can set `AUTH_DISABLED` = `true` instead. Everything then
-> belongs to one user and **anyone who can reach the URL can read and change it** –
-> only do this for a local or otherwise private deployment.
+## 6. Calling the HTTP API
 
-## 3. Import a backup
-
-Account menu → **Import backup**, then pick a file from **Export my data**. The backup contains your
-diary, meals, weights, goal and the product catalog; importing is safe to repeat. The same data can be
-sent to `POST /api/import` (same shapes as `GET /api/export`).
-
-## Letting an agent or script use the API
-
-With built-in sign-in, create an API token (see above). With Cloudflare Access, use a service token:
-
-1. Zero Trust → Access → **Service Auth → Service Tokens → Create** – note the
-   Client ID and Secret.
-2. In the Access application, add a policy with action **Service Auth** that
-   includes that service token.
-3. Set `SERVICE_TOKEN_OWNER` = your email in the Worker variables so the token acts
-   on your data (otherwise it gets its own empty account).
-4. Call the API with the headers `CF-Access-Client-Id` and `CF-Access-Client-Secret`:
+With built-in sign-in, create a **personal API token** (*Household & Account → API tokens*; it is shown only once) and send it as a Bearer token:
 
 ```bash
-curl -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" \
-  "https://nutrito.example.com/api/entries?from=2026-09-01&to=2026-09-30"
+export NUTRITO=https://nutrito.<your-subdomain>.workers.dev
+export TOKEN=ntr_…
+
+curl -H "Authorization: Bearer $TOKEN" "$NUTRITO/api/entries?from=2026-01-01&to=2026-01-31"
+curl -H "Authorization: Bearer $TOKEN" "$NUTRITO/api/export" > nutrito-backup.json
 ```
 
-### API overview
+A token acts as the account that created it. It cannot manage invites, tokens or the password. Writes need
+`Content-Type: application/json`. Browser sessions (cookies) are also rejected when a write comes from another
+origin (CSRF protection); Bearer tokens are not affected.
+
+With Cloudflare Access, create a **Service Auth** token (Zero Trust → Access → Service Auth), add a policy with
+action *Service Auth* for it, set `SERVICE_TOKEN_OWNER` and send the `CF-Access-Client-Id` and
+`CF-Access-Client-Secret` headers.
+
+### Endpoints
+
+All paths are below `/api`. Timestamps are milliseconds, days are local `YYYY-MM-DD`, and nutrition values are per 100 g.
+`GET /api/export` shows the exact shapes.
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /api/me` | who am I |
-| `/api/auth/*` | built-in sign-in: `status`, `setup`, `login`, `logout`, `register`, `invites`, `password`, `tokens` |
-| `GET /api/entries?from=YYYY-MM-DD&to=YYYY-MM-DD` | diary entries (inclusive range) |
-| `POST /api/entries` `{ entries: [...] }` | create/update entries (client-generated ids, idempotent) |
-| `DELETE /api/entries?ids=a,b` | delete entries |
-| `GET /api/recent` | recently used foods with last amount |
-| `GET /api/foods`, `PUT/DELETE /api/foods/:barcode` | shared product catalog (nutrition per 100 g); deleting also drops the price history, diary entries keep their own values |
-| `GET /api/foods/:barcode/prices` | price history |
-| `GET /api/meals`, `PUT/DELETE /api/meals/:id` | saved meals |
-| `GET/PUT /api/goal` | daily goals |
-| `GET /api/weights`, `PUT/DELETE /api/weights/:id` | weight log |
-| `GET /api/export` | all your data as JSON (including the product catalog) |
-| `POST /api/import` | bulk import (same shapes as export) |
+| `GET /me` | who am I |
+| `GET /auth/status` | sign-in mode and whether an owner exists (public) |
+| `POST /auth/setup` | create the owner account – first visitor only (public) |
+| `POST /auth/login`, `POST /auth/logout` | sign in / out with a session cookie |
+| `POST /auth/register` | join with an invite code (public) |
+| `GET/POST /auth/invites`, `DELETE /auth/invites/:code` | household invites (owner, session only) |
+| `POST /auth/password` | change password (session only) |
+| `GET/POST /auth/tokens`, `DELETE /auth/tokens/:id` | personal API tokens (session only) |
+| `GET /entries?from=…&to=…` | diary entries (inclusive range) |
+| `POST /entries` `{ entries: [...] }` | create or update entries (client-generated ids, idempotent) |
+| `DELETE /entries?ids=a,b` | delete entries |
+| `GET /recent` | recently used foods with the last amount |
+| `GET /foods` | the shared product catalog |
+| `PUT /foods/:id` | create or update an item (`:id` is the barcode or any unique id) |
+| `DELETE /foods/:id` | delete an item and its price history; diary entries keep their own nutrition and price |
+| `GET /foods/:id/prices` | price history of an item |
+| `GET /meals`, `PUT/DELETE /meals/:id` | saved meals |
+| `GET/PUT /goal` | daily goals |
+| `GET /weights`, `PUT/DELETE /weights/:id` | weight log |
+| `GET /export` | all your data as JSON |
+| `POST /import` | bulk import (same shapes as the export) |
 
-Writes (`POST`/`PUT`/`DELETE`) need `Content-Type: application/json`. Browser sessions (cookies) are
-also rejected when the request comes from another origin (CSRF protection); API tokens are not affected.
+### A note on the shared catalog
 
-## Local development
+`foods` is a **shared household catalog**: every member of the household sees the same items and **any member
+can edit or delete them**. Diary entries, meals, goals and weights belong to one account. Only invite people you trust.
+
+## 7. Local development
 
 ```bash
 npm install
 npm run dev:api   # builds, then serves app + API + a local D1 on http://localhost:8788
 npm run dev       # optional: Vite with hot reload on :5173, proxies /api to :8788
-npm test          # unit tests (nutrition math, dates, auth verification)
-npm run e2e       # browser flows against dev:api (fresh .wrangler/state)
-npm run check     # type-check app and server
+npm test          # unit tests
+npm run e2e       # browser flows against dev:api, see CONTRIBUTING.md
+npm run check     # type-check client and server
 ```
 
-Local mode runs with `AUTH_DISABLED=true` and stores data in `.wrangler/`.
+`dev:api` runs with `AUTH_DISABLED=true` and keeps data in `.wrangler/`. To try the real sign-in locally, run
+`npx wrangler dev` without that variable. Optional settings are documented in [`.env.example`](../.env.example).

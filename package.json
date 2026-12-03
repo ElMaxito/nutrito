@@ -14,7 +14,9 @@
     "deploy": "npm run build && wrangler deploy",
     "check": "tsc && tsc -p server && tsc -p server/test",
     "test": "vitest run",
-    "e2e": "node scripts/e2e/seed.mjs && node scripts/e2e/flows.mjs && node scripts/e2e/previous-meals.mjs && node scripts/e2e/tab-switch.mjs"
+    "e2e": "node scripts/e2e/seed.mjs && node scripts/e2e/flows.mjs && node scripts/e2e/previous-meals.mjs && node scripts/e2e/tab-switch.mjs",
+    "e2e:auth": "node scripts/e2e/auth-and-backup.mjs",
+    "e2e:shots": "node scripts/e2e/seed.mjs && node scripts/e2e/screenshots.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.2",

@@ -59,3 +59,13 @@ await put('/meals/m1', {
   foods: [{ food: byId['4011'], quantity: 125 }, { food: byId['4014'], quantity: 175 }, { food: byId['4012'], quantity: 100 }],
 });
 console.log('seeded', entries.length);
+await put('/meals/m2', {
+  name: 'Oats with soy milk',
+  description: 'Breakfast, ready in two minutes',
+  foods: [{ food: byId['4015'], quantity: 70 }, { food: byId['4016'], quantity: 250 }],
+});
+await put('/meals/m3', {
+  name: 'Red lentil dal',
+  description: 'Cheap, high in fiber',
+  foods: [{ food: byId['4017'], quantity: 100 }, { food: byId['4012'], quantity: 100 }, { food: byId['4013'], quantity: 10 }],
+});

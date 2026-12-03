@@ -1,18 +1,9 @@
-import { existsSync, mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { BASE, SHOTS as OUT, finish, launch, mobile, step, watch } from './lib.mjs';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:8788';
-// Use a preinstalled Chromium when available (e.g. Claude Code cloud), else Playwright's own.
-const exe = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const OUT = new URL('./shots/', import.meta.url).pathname;
-mkdirSync(OUT, { recursive: true });
-
-const browser = await chromium.launch(exe ? { executablePath: exe } : {});
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const browser = await launch();
+const ctx = await browser.newContext(mobile);
 const page = await ctx.newPage();
-const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
-const step = (s) => console.log('•', s);
+const errors = watch(page);
 const kcal = () => page.locator('svg[role=img]').getAttribute('aria-label');
 
 await page.goto(`${BASE}/diary`);
@@ -45,6 +36,5 @@ const box = await page.getByRole('navigation').boundingBox();
 step(`navbar visible: top=${Math.round(box.y)} bottom=${Math.round(box.y + box.height)} of 844`);
 await page.screenshot({ path: `${OUT}32-progress-after-reload.png` });
 
-console.log('page errors:', errors.length ? errors : 'none');
-if (errors.length) process.exitCode = 1;
+finish(errors);
 await browser.close();

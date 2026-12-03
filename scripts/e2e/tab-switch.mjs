@@ -1,13 +1,7 @@
 // Newer browsers return a Promise from element.scrollTo(). Simulate that and switch tabs.
-import { existsSync, mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { BASE, finish, launch, watch } from './lib.mjs';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:8788';
-// Use a preinstalled Chromium when available (e.g. Claude Code cloud), else Playwright's own.
-const exe = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const OUT = new URL('./shots/', import.meta.url).pathname;
-mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch(exe ? { executablePath: exe } : {});
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await page.addInitScript(() => {
   const original = Element.prototype.scrollTo;
@@ -16,8 +10,7 @@ await page.addInitScript(() => {
     return Promise.resolve();
   };
 });
-const errors = [];
-page.on('console', (m) => m.type() === 'error' && /\[ui\]/.test(m.text()) && errors.push(m.text().slice(0, 120)));
+const errors = watch(page);
 await page.goto(`${BASE}/diary`);
 await page.getByRole('link', { name: 'Progress' }).waitFor();
 let shown = 0;
@@ -29,6 +22,7 @@ for (const tab of ['Progress', 'Meals', 'Items', 'Diary']) {
     console.log(`• ${tab}: ERROR "${await page.locator('p.break-words').textContent()}"`);
   } else console.log(`• ${tab}: ok`);
 }
-console.log('errors shown:', shown, errors);
+console.log('error screens shown:', shown);
+finish(errors);
 if (shown) process.exitCode = 1;
 await browser.close();
