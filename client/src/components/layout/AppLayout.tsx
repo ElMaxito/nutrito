@@ -58,19 +58,13 @@ function UserMenu() {
         <DropdownMenuLabel className="font-normal">
           <div className="truncate text-sm font-medium">{user.email}</div>
           <div className="truncate text-xs text-muted-foreground">
-            {user.authMode === 'access'
-              ? 'Signed in via Cloudflare Access'
-              : user.authMode === 'firebase'
-                ? 'Signed in with Google (Firebase)'
-                : 'Private single-user mode'}
+            {user.authMode === 'access' ? 'Signed in via Cloudflare Access' : 'Private single-user mode'}
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {user.authMode !== 'firebase' && (
-          <DropdownMenuItem onClick={() => setLocation('/import')}>
-            <Upload className="mr-2 h-4 w-4" /> Import from Firebase
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem onClick={() => setLocation('/import')}>
+          <Upload className="mr-2 h-4 w-4" /> Import backup
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={exportData}>
           <Download className="mr-2 h-4 w-4" /> Export my data
         </DropdownMenuItem>

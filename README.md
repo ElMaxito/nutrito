@@ -6,10 +6,8 @@ A fast, mobile-first food diary: calories, macros, fiber – and what your food
 costs. Log from your own product catalog, by barcode, or from Open Food Facts;
 save meals you eat often; see trends, goals and weight over time.
 
-Runs entirely on Cloudflare's free tier (Pages + Functions + D1), protected by
-Cloudflare Access. Deploy by connecting this repository to Cloudflare Pages –
-see **[docs/DEPLOY.md](docs/DEPLOY.md)**. Hosts without the API (e.g. Vercel) fall
-back to Firebase automatically.
+Runs entirely on Cloudflare's free tier (one Worker with Static Assets + D1), protected by
+Cloudflare Access. See **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ## Features
 
@@ -28,8 +26,8 @@ back to Firebase automatically.
 
 ## Stack
 
-React 18 + TypeScript + Vite + Tailwind (client, `client/`), Cloudflare Pages
-Functions (`functions/`, `server/`), D1/SQLite. See [docs/ROADMAP.md](docs/ROADMAP.md)
+React 18 + TypeScript + Vite + Tailwind (client, `client/`), a Cloudflare Worker
+with Static Assets (`server/`), D1/SQLite. See [docs/ROADMAP.md](docs/ROADMAP.md)
 for where this is going.
 
 ## Development

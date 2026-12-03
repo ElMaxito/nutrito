@@ -277,8 +277,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   try {
     // Entry point for (re-)authentication: Cloudflare Access sends the user
-    // through its login and back here; we then return to the app. This path
-    // is excluded from the service worker, so it always reaches Access.
+    // through its login and back here; we then return to the app.
     if (url.pathname === '/api/login') {
       await authenticate(req, env);
       return Response.redirect(new URL('/diary', url).toString(), 302);
@@ -289,7 +288,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (!match.length) throw new HttpError(404, 'Not found');
     const hit = match.find((r) => r.method === req.method);
     if (!hit) throw new HttpError(405, 'Method not allowed');
-    if (!env.DB) throw new HttpError(500, 'No D1 database bound as "DB". Add a D1 binding named DB to the Pages project.', 'no_db');
+    if (!env.DB) throw new HttpError(500, 'No D1 database bound as "DB". Add a D1 binding named DB to the Worker.', 'no_db');
 
     const user = await authenticate(req, env);
     await ensureSchema(env.DB);

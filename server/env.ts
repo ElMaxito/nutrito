@@ -1,5 +1,7 @@
 export interface Env {
   DB: D1Database;
+  /** Static assets binding (the built SPA), see wrangler.jsonc. */
+  ASSETS: Fetcher;
   /** e.g. "myteam.cloudflareaccess.com" – enables Cloudflare Access auth. */
   CF_ACCESS_TEAM_DOMAIN?: string;
   /** The Access application's "Application Audience (AUD) Tag". */

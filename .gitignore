@@ -36,6 +36,7 @@ yarn-error.log*
 # Cloudflare
 .wrangler
 .dev.vars
+wrangler.local.jsonc
 
 # e2e screenshots
 scripts/e2e/shots
