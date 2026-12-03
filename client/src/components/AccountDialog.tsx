@@ -101,6 +101,7 @@ function Tokens() {
   const [tokens, setTokens] = useState<Token[]>([]);
   const [name, setName] = useState('');
   const [fresh, setFresh] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     get<Token[]>('/auth/tokens').then(setTokens).catch((e) => reportError(e, 'Could not load tokens'));
   }, []);
@@ -110,6 +111,8 @@ function Tokens() {
 
   async function create(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       const { token } = await post<{ token: string }>('/auth/tokens', { name });
       setFresh(token);
@@ -117,6 +120,8 @@ function Tokens() {
       load();
     } catch (err) {
       reportError(err, 'Could not create the token');
+    } finally {
+      setBusy(false);
     }
   }
   async function revoke(id: string) {
@@ -132,7 +137,7 @@ function Tokens() {
     <Section title="API tokens" hint="For scripts and agents. A token acts as you: send it as “Authorization: Bearer <token>”.">
       <form onSubmit={create} className="flex gap-2">
         <Input aria-label="Token name" placeholder="Name, e.g. Home script" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit">Create</Button>
+        <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create'}</Button>
       </form>
       {fresh && (
         <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
@@ -160,16 +165,21 @@ function ChangePassword() {
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     if (next !== confirm) return setError('The new passwords do not match.');
+    setBusy(true);
     try {
       await post('/auth/password', { currentPassword: current, newPassword: next });
       setCurrent(''); setNext(''); setConfirm(''); setError('');
       toast.success('Password changed');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not change the password');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -180,7 +190,7 @@ function ChangePassword() {
         <Input type="password" aria-label="New password" placeholder="New password (8+ characters)" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
         <Input type="password" aria-label="Confirm new password" placeholder="Confirm new password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" variant="outline">Change password</Button>
+        <Button type="submit" variant="outline" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</Button>
       </form>
     </Section>
   );

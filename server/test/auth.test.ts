@@ -95,11 +95,14 @@ describe('Cloudflare Access authentication', () => {
     }
   });
 
-  it('only runs without sign-in when explicitly disabled', async () => {
+  it('only runs without sign-in when explicitly disabled, and fails closed when Access is half configured', async () => {
     const bare = { DB: env.DB } as Env;
     expect(authMode(bare)).toBe('builtin');
     await expect(authenticate(req(), bare)).rejects.toMatchObject({ status: 401, code: 'signin' });
     await expect(authenticate(req(), { ...bare, AUTH_DISABLED: 'true' })).resolves.toMatchObject({ id: 'local', mode: 'disabled' });
     expect(authMode({ ...bare, AUTH_DISABLED: 'true', CF_ACCESS_TEAM_DOMAIN: DOMAIN, CF_ACCESS_AUD: AUD })).toBe('access');
+    expect(() => authMode({ ...bare, CF_ACCESS_TEAM_DOMAIN: DOMAIN })).toThrow(/partially configured/i);
+    expect(() => authMode({ ...bare, CF_ACCESS_AUD: AUD })).toThrow(/partially configured/i);
+    await expect(authenticate(req(await sign(claims({ exp: undefined }))), env)).rejects.toMatchObject({ status: 401 });
   });
 });

@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "wrangler dev --var AUTH_DISABLED:true --port 8788",
     "deploy": "npm run build && wrangler deploy",
-    "check": "tsc && tsc -p server",
+    "check": "tsc && tsc -p server && tsc -p server/test",
     "test": "vitest run",
     "e2e": "node scripts/e2e/seed.mjs && node scripts/e2e/flows.mjs && node scripts/e2e/previous-meals.mjs && node scripts/e2e/tab-switch.mjs"
   },

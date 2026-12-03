@@ -7,8 +7,19 @@ import { HttpError, type Env, type User } from './env';
 //                                            cookie, personal API tokens.
 // Everything is WebCrypto, no dependencies.
 
-export const authMode = (env: Env): User['mode'] =>
-  env.CF_ACCESS_TEAM_DOMAIN && env.CF_ACCESS_AUD ? 'access' : env.AUTH_DISABLED === 'true' ? 'disabled' : 'builtin';
+export function authMode(env: Env): User['mode'] {
+  const hasDomain = !!env.CF_ACCESS_TEAM_DOMAIN?.trim();
+  const hasAud = !!env.CF_ACCESS_AUD?.trim();
+  if (hasDomain !== hasAud) {
+    throw new HttpError(
+      500,
+      'Cloudflare Access is partially configured: set both CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD.',
+      'auth_misconfigured',
+    );
+  }
+  if (hasDomain && hasAud) return 'access';
+  return env.AUTH_DISABLED === 'true' ? 'disabled' : 'builtin';
+}
 
 // ---------------------------------------------------------------- encoding helpers
 
@@ -86,7 +97,9 @@ async function verifyAccess(token: string, domain: string, aud: string) {
   const now = Math.floor(Date.now() / 1000);
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!audiences.includes(aud)) throw new HttpError(401, 'Token is for a different application');
-  if (payload.exp < now - 30 || (payload.nbf && payload.nbf > now + 30)) throw new HttpError(401, 'Session expired', 'expired');
+  if (typeof payload.exp !== 'number' || payload.exp < now - 30 || (payload.nbf && payload.nbf > now + 30)) {
+    throw new HttpError(401, 'Session expired', 'expired');
+  }
   if (payload.iss !== `https://${domain}`) throw new HttpError(401, 'Unexpected token issuer');
   return payload;
 }
@@ -185,24 +198,27 @@ const hmacKey = async (env: Env) =>
 const cookie = (request: Request, value: string, maxAge: number) =>
   `${COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${new URL(request.url).protocol === 'https:' ? '; Secure' : ''}`;
 
-/** `Set-Cookie` value that signs `userId` in. */
-export async function sessionCookie(request: Request, env: Env, userId: string) {
-  const payload = b64urlEncode(enc.encode(JSON.stringify({ uid: userId, exp: Math.floor(Date.now() / 1000) + SESSION_TTL })));
+const passwordVersion = async (passwordHash: string) => (await sha256Hex(passwordHash)).slice(0, 16);
+
+/** `Set-Cookie` value that signs `userId` in, bound to the current password hash so password changes revoke older sessions. */
+export async function sessionCookie(request: Request, env: Env, userId: string, passwordHash: string) {
+  const pv = await passwordVersion(passwordHash);
+  const payload = b64urlEncode(enc.encode(JSON.stringify({ uid: userId, pv, exp: Math.floor(Date.now() / 1000) + SESSION_TTL })));
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(payload));
   return cookie(request, `${payload}.${b64urlEncode(sig)}`, SESSION_TTL);
 }
 
 export const clearSessionCookie = (request: Request) => cookie(request, '', 0);
 
-/** The user id inside a valid, unexpired session cookie, else null. */
-async function readSession(request: Request, env: Env): Promise<string | null> {
+/** The user id & password version inside a valid, unexpired session cookie, else null. */
+async function readSession(request: Request, env: Env): Promise<{ uid: string; pv: string } | null> {
   const value = readCookie(request.headers.get('Cookie'), COOKIE);
   const [payload, sig] = value?.split('.') ?? [];
   if (!payload || !sig) return null;
   try {
     if (!(await crypto.subtle.verify('HMAC', await hmacKey(env), b64urlDecode(sig), enc.encode(payload)))) return null;
-    const { uid, exp } = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
-    return typeof uid === 'string' && typeof exp === 'number' && exp > Date.now() / 1000 ? uid : null;
+    const { uid, pv, exp } = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
+    return typeof uid === 'string' && typeof pv === 'string' && typeof exp === 'number' && exp > Date.now() / 1000 ? { uid, pv } : null;
   } catch {
     return null;
   }
@@ -234,10 +250,16 @@ async function authenticateBuiltin(request: Request, env: Env): Promise<User> {
     return builtinUser(row, true);
   }
 
-  const uid = await readSession(request, env);
-  // Looked up on every request: deleting a user ends their sessions at once.
-  const row = uid && (await env.DB.prepare(`SELECT id, email, role FROM users WHERE id = ?`).bind(uid).first<UserRow>());
-  if (!row) throw new HttpError(401, 'Not signed in', 'signin');
+  const session = await readSession(request, env);
+  // Looked up on every request: deleting a user or changing their password ends older sessions at once.
+  const row =
+    session &&
+    (await env.DB.prepare(`SELECT id, email, role, password_hash FROM users WHERE id = ?`)
+      .bind(session.uid)
+      .first<UserRow & { password_hash: string }>());
+  if (!row || !safeEqual(enc.encode(session.pv), enc.encode(await passwordVersion(row.password_hash)))) {
+    throw new HttpError(401, 'Not signed in', 'signin');
+  }
   return builtinUser(row);
 }
 

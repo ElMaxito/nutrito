@@ -58,8 +58,8 @@ const requireSession = (env: Env, user: User, owner = false) => {
   if (owner && user.role !== 'owner') throw new HttpError(403, 'Only the owner can do this');
 };
 
-const signedIn = async ({ req, env, headers }: Ctx, id: string, email: string, role: 'owner' | 'member') => {
-  headers.append('Set-Cookie', await sessionCookie(req, env, id));
+const signedIn = async ({ req, env, headers }: Ctx, id: string, email: string, role: 'owner' | 'member', passwordHash: string) => {
+  headers.append('Set-Cookie', await sessionCookie(req, env, id, passwordHash));
   return { id, email, authMode: 'builtin', role };
 };
 
@@ -84,14 +84,15 @@ publicRoute('POST', '/auth/setup', async (ctx) => {
   requireBuiltin(ctx.env);
   const { email, password } = await credentials(ctx.req);
   const id = crypto.randomUUID();
+  const passwordHash = await hashPassword(password);
   const res = await ctx.env.DB.prepare(
     `INSERT INTO users (id, email, password_hash, role, created_at)
      SELECT ?1, ?2, ?3, 'owner', ?4 WHERE NOT EXISTS (SELECT 1 FROM users)`,
   )
-    .bind(id, email, await hashPassword(password), Date.now())
+    .bind(id, email, passwordHash, Date.now())
     .run();
   if (res.meta.changes !== 1) throw new HttpError(403, 'Instance is already set up. Please sign in.', 'already_setup');
-  return signedIn(ctx, id, email, 'owner');
+  return signedIn(ctx, id, email, 'owner', passwordHash);
 });
 
 publicRoute('POST', '/auth/login', async (ctx) => {
@@ -105,7 +106,7 @@ publicRoute('POST', '/auth/login', async (ctx) => {
   // Unknown emails cost the same time as wrong passwords, and get the same answer.
   const ok = row ? await verifyPassword(password, row.password_hash) : (await hashPassword(password), false);
   if (!row || !ok) throw new HttpError(401, 'Invalid email or password');
-  return signedIn(ctx, row.id, row.email, row.role);
+  return signedIn(ctx, row.id, row.email, row.role, row.password_hash);
 });
 
 publicRoute('POST', '/auth/logout', async ({ req, headers }) => {
@@ -139,7 +140,7 @@ publicRoute('POST', '/auth/register', async (ctx) => {
     if (/UNIQUE/i.test(String(e))) throw new HttpError(409, 'An account with this email already exists');
     throw e;
   }
-  return signedIn(ctx, id, email, 'member');
+  return signedIn(ctx, id, email, 'member', passwordHash);
 });
 
 route('GET', '/auth/invites', async ({ env, user }) => {
@@ -167,7 +168,7 @@ route('DELETE', '/auth/invites/:code', async ({ env, user, params }) => {
   return { ok: true };
 });
 
-route('POST', '/auth/password', async ({ req, env, user }) => {
+route('POST', '/auth/password', async ({ req, env, user, headers }) => {
   requireSession(env, user);
   const b = await body(req);
   const next = checkPassword(b?.newPassword);
@@ -175,7 +176,10 @@ route('POST', '/auth/password', async ({ req, env, user }) => {
   if (!row || typeof b?.currentPassword !== 'string' || !(await verifyPassword(b.currentPassword, row.password_hash))) {
     throw new HttpError(403, 'Current password is incorrect');
   }
-  await env.DB.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).bind(await hashPassword(next), user.id).run();
+  const nextHash = await hashPassword(next);
+  await env.DB.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).bind(nextHash, user.id).run();
+  // Rotate this session cookie; all older sessions signed for the previous hash are now invalid.
+  headers.append('Set-Cookie', await sessionCookie(req, env, user.id, nextHash));
   return { ok: true };
 });
 

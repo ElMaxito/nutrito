@@ -94,6 +94,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         let authStatus: AuthStatus | null = null;
         if (error.status === 401) {
+          remember(null);
+          resetLive();
           const invite = inviteFromUrl();
           authStatus = await fetchApi<AuthStatus>('GET', `/auth/status${invite ? `?invite=${encodeURIComponent(invite)}` : ''}`).catch(() => null);
         }

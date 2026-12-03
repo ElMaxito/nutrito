@@ -120,15 +120,15 @@ describe('first-run setup, login, logout', () => {
     expect((await c.call('GET', '/api/me', undefined, { cookie: 'nutrito_session=garbage' })).status).toBe(401);
 
     // Properly signed but expired: reuse the server's own secret.
-    const { uid } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    const { uid, pv } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
     const secret = ((await env.DB.prepare(`SELECT value FROM meta WHERE key = 'session_secret'`).first()) as { value: string }).value;
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    const body = btoa(JSON.stringify({ uid, exp: Math.floor(Date.now() / 1000) - 10 })).replace(/=+$/, '');
+    const body = btoa(JSON.stringify({ uid, pv, exp: Math.floor(Date.now() / 1000) - 10 })).replace(/=+$/, '');
     const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)))))
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     expect((await c.call('GET', '/api/me', undefined, { cookie: `nutrito_session=${body}.${signature}` })).status).toBe(401);
     // …while the same construction with a future expiry is accepted (the test itself is sound).
-    const future = btoa(JSON.stringify({ uid, exp: Math.floor(Date.now() / 1000) + 600 })).replace(/=+$/, '');
+    const future = btoa(JSON.stringify({ uid, pv, exp: Math.floor(Date.now() / 1000) + 600 })).replace(/=+$/, '');
     const futureSig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(future)))))
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     expect((await c.call('GET', '/api/me', undefined, { cookie: `nutrito_session=${future}.${futureSig}` })).status).toBe(200);
@@ -266,6 +266,16 @@ describe('account', () => {
     const food = { barcode: 'f1', name: 'Oats', price: { amount: 2, currency: 'EUR' }, totalWeight: 500, servingSize: 40, nutrition: {} };
     expect((await owner.call('PUT', '/api/foods/f1', food)).status).toBe(200);
     expect((await partner.call('GET', '/api/foods')).data.map((f: any) => f.name)).toEqual(['Oats']);
+  });
+
+  it('revokes older sessions when the password changes while keeping the current session signed in', async () => {
+    const { c } = await setup();
+    const olderCookie = c.cookie;
+    const changed = await c.call('POST', '/api/auth/password', { currentPassword: 'correct horse', newPassword: 'new battery staple' });
+    expect(changed.status).toBe(200);
+    expect(changed.setCookie).toMatch(/^nutrito_session=/);
+    expect((await c.call('GET', '/api/me')).status).toBe(200);
+    expect((await client().call('GET', '/api/me', undefined, { cookie: olderCookie })).status).toBe(401);
   });
 });
 
