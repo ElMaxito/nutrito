@@ -83,7 +83,8 @@ describe('POST /api/import', () => {
     await a.call('POST', '/api/import', { foods: [food({ name: 'Poisoned', lastUpdated: future })] });
     const [stored] = (await b.call('GET', '/api/foods')).data;
     expect(stored.lastUpdated).toBeLessThanOrEqual(Date.now());
-    // A genuine later edit still wins.
+    // A genuine later edit (in a subsequent millisecond) still wins.
+    await new Promise((r) => setTimeout(r, 15));
     await b.call('POST', '/api/import', { foods: [food({ name: 'Fixed', lastUpdated: Date.now() })] });
     expect((await b.call('GET', '/api/foods')).data[0].name).toBe('Fixed');
   });
@@ -112,12 +113,25 @@ describe('CSRF and content type', () => {
     expect((await a.call('GET', '/api/entries?from=2026-01-01', undefined, cross)).status).toBe(200);
   });
 
-  it('requires application/json for JSON bodies', async () => {
+  it('requires application/json for JSON bodies and blocks cross-origin auth posts', async () => {
     const { a } = await twoUsers();
     const text = await a.call('POST', '/api/entries', undefined, { headers: { 'Content-Type': 'text/plain' }, raw: '{"entries":[]}' });
     expect(text.status).toBe(415);
+    const paramTrick = await a.call('POST', '/api/entries', undefined, {
+      headers: { 'Content-Type': 'text/plain; x=application/json' },
+      raw: '{"entries":[]}',
+    });
+    expect(paramTrick.status).toBe(415);
     const json = await a.call('POST', '/api/entries', { entries: [] }, { headers: { 'Content-Type': 'Application/JSON; charset=utf-8' } });
     expect(json.status).toBe(200);
+    const crossLogin = await new Client().call('POST', '/api/auth/login', { email: 'a@example.com', password: 'password123' }, {
+      headers: { Origin: 'https://evil.example' },
+    });
+    expect(crossLogin.status).toBe(403);
+    const crossLogout = await a.call('POST', '/api/auth/logout', undefined, { headers: { Origin: 'https://evil.example' } });
+    expect(crossLogout.status).toBe(403);
+    const sameLogout = await a.call('POST', '/api/auth/logout', undefined, { headers: { Origin: 'http://localhost' } });
+    expect(sameLogout.status).toBe(200);
   });
 });
 

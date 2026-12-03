@@ -13,7 +13,7 @@ const BASE_FIELDS = [
 /** Two-letter language of the browser/locale ("de-CH" → "de"), or '' if unknown. */
 const languageOf = (locale?: string) => {
   const raw = locale ?? (typeof navigator !== 'undefined' ? navigator.language : '');
-  const lang = (raw ?? '').slice(0, 2).toLowerCase();
+  const lang = (raw ?? '').split(/[-_]/)[0].toLowerCase();
   return /^[a-z]{2}$/.test(lang) ? lang : '';
 };
 

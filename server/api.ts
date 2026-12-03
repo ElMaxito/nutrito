@@ -25,7 +25,8 @@ const route = (method: string, path: string, handler: Handler) => add(method, pa
 const publicRoute = (method: string, path: string, handler: PublicHandler) => add(method, path, handler as Handler, true);
 
 const body = async (req: Request) => {
-  if (!(req.headers.get('Content-Type') ?? '').toLowerCase().includes('application/json')) {
+  const mediaType = (req.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  if (mediaType !== 'application/json') {
     throw new HttpError(415, 'Content-Type must be application/json');
   }
   try {
