@@ -173,11 +173,13 @@ export default function ShowcasePage() {
                   <div className="sc-device__bar" aria-hidden="true">
                     <span className="sc-device__island" />
                   </div>
-                  <iframe
-                    key={`${demoTab}-${lang}-${demoRev}`}
-                    src={iframeSrc}
-                    title="Nutrito live interactive demo"
-                  />
+                  <div className="sc-device__viewport">
+                    <iframe
+                      key={`${demoTab}-${lang}-${demoRev}`}
+                      src={iframeSrc}
+                      title="Nutrito live interactive demo"
+                    />
+                  </div>
                 </div>
               </div>
 

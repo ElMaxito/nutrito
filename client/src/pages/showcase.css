@@ -64,7 +64,9 @@
   --nav-h: 68px;
   --radius-card: 24px; --radius-inner: 14px; --radius-pill: 999px; --rule-hair: 1px;
   --z-sticky-nav: 300;
-  --screen-h: 600px;
+  --phone-w: 390px;
+  --phone-h: 800px;
+  --phone-scale: 0.78;
 }
 
 /* Scope: everything below lives under .sc so the Nutrito app pages keep their own styles. */
@@ -183,11 +185,20 @@ html:has(.sc), body:has(.sc) { overflow-x: clip; }
 .sc-hero { position: relative; padding-block: var(--space-xl) var(--space-2xl); }
 .sc-hero__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); align-items: center; }
 @media (min-width: 64rem) {
-  .sc { --screen-h: clamp(480px, calc(100svh - var(--nav-h) - 236px), 660px); }
-  .sc-hero { min-height: calc(100svh - var(--nav-h)); display: flex; align-items: center; padding-block: var(--space-lg); }
+  .sc { --phone-scale: 0.76; }
+  .sc-hero { min-height: calc(100svh - var(--nav-h)); display: flex; align-items: center; padding-block: var(--space-md); }
   .sc-hero > .sc-container { width: 100%; }
   .sc-hero__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: var(--space-2xl); }
   .sc-seg--tabs button { padding-inline: var(--space-xs); }
+}
+@media (min-width: 64rem) and (max-height: 820px) {
+  .sc { --phone-scale: 0.64; }
+}
+@media (min-width: 64rem) and (min-height: 920px) {
+  .sc { --phone-scale: 0.84; }
+}
+@media (max-width: 26rem) {
+  .sc { --phone-scale: 0.74; }
 }
 @media (min-width: 90rem) { .sc-hero__grid { gap: var(--space-3xl); } .sc-seg--tabs button { padding-inline: var(--space-sm); } }
 .sc-hero__text { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }
@@ -199,7 +210,7 @@ html:has(.sc), body:has(.sc) { overflow-x: clip; }
 @media (max-width: 40rem) { .sc-hero__actions .sc-btn { width: 100%; } }
 
 /* Device stage */
-.sc-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-md); min-width: 0; isolation: isolate; }
+.sc-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); min-width: 0; isolation: isolate; }
 .sc-stage::before {
   content: ''; position: absolute; z-index: -1; left: 50%; top: 52%; width: min(560px, 120%); aspect-ratio: 1;
   transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
@@ -222,14 +233,25 @@ html:has(.sc), body:has(.sc) { overflow-x: clip; }
 
 
 .sc-device {
-  width: 100%; max-width: 404px; padding: var(--space-xs); border-radius: 51px;
+  width: fit-content; max-width: 100%; padding: 9px; border-radius: 44px;
   background: var(--color-device);
   box-shadow: 0 0 0 1px var(--color-device-edge), 0 40px 70px -30px var(--color-shadow), 0 12px 24px -12px var(--color-shadow-2);
 }
-.sc-device__screen { position: relative; overflow: hidden; border-radius: 43px; background: var(--color-screen); }
-.sc-device__bar { display: flex; justify-content: center; align-items: center; height: 30px; background: var(--color-screen); }
-.sc-device__island { width: 92px; height: 22px; border-radius: var(--radius-pill); background: var(--color-device); }
-.sc-device iframe { display: block; width: 100%; height: var(--screen-h); border: 0; }
+.sc-device__screen { position: relative; overflow: hidden; border-radius: 35px; background: var(--color-screen); }
+.sc-device__bar { display: flex; justify-content: center; align-items: center; height: 24px; background: var(--color-screen); }
+.sc-device__island { width: 74px; height: 18px; border-radius: var(--radius-pill); background: var(--color-device); }
+.sc-device__viewport {
+  position: relative;
+  width: calc(var(--phone-w) * var(--phone-scale));
+  height: calc(var(--phone-h) * var(--phone-scale));
+  overflow: hidden;
+}
+.sc-device iframe {
+  position: absolute; top: 0; left: 0;
+  width: var(--phone-w); height: var(--phone-h); border: 0;
+  transform: scale(var(--phone-scale));
+  transform-origin: top left;
+}
 .sc-caption { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-xs); color: var(--color-muted); text-align: center; max-width: 52ch; }
 .sc-caption svg { width: 15px; height: 15px; color: var(--color-accent); }
 
