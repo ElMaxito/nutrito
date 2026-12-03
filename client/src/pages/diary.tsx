@@ -1,4 +1,7 @@
 import { useCallback, useState } from 'react';
+import { Sparkles, Target, Upload } from 'lucide-react';
+import { useLocation } from 'wouter';
+import { toast } from 'sonner';
 import { DailySummary } from '@/components/diary/DailySummary';
 import { DateNavigation } from '@/components/diary/DateNavigation';
 import { EntryEditor } from '@/components/diary/EntryEditor';
@@ -6,24 +9,34 @@ import { MealSection } from '@/components/diary/MealSection';
 import { SaveMealDialog } from '@/components/diary/SaveMealDialog';
 import { FoodPicker } from '@/components/food/FoodPicker';
 import { PreviousMealsDialog } from '@/components/diary/PreviousMeals';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MEAL_LABELS, MEAL_TYPES, type MealType } from '@/data/types';
-import { useDay, useGoal, type MealEntry } from '@/hooks/data';
+import { useDay, useFoods, useGoal, type MealEntry } from '@/hooks/data';
 import { useDiaryActions } from '@/hooks/useDiaryActions';
 import { setSelectedDay, useSelectedDay } from '@/hooks/useSelectedDay';
+import { post } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { addDays, daysBetween, formatDayShort, weekdayShort } from '@/lib/dates';
+import { createVeganStarterPack } from '@/lib/demoSeed';
+import { invalidate, resetLive } from '@/lib/liveStore';
+import { reportError } from '@/lib/notify';
 import { useSwipe } from '@/lib/useSwipe';
 
 export default function DiaryPage() {
   const day = useSelectedDay();
   const { view, ready } = useDay(day);
+  const { foods, ready: foodsReady } = useFoods();
   const { effective: goals } = useGoal();
+  const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const actions = useDiaryActions();
 
   const [picker, setPicker] = useState<{ mealType: MealType; mode: 'search' | 'scan' } | null>(null);
   const [editing, setEditing] = useState<{ entry: MealEntry; mealType: MealType } | null>(null);
   const [saving, setSaving] = useState<MealType | null>(null);
   const [previous, setPrevious] = useState<MealType | null>(null);
+  const [loadingStarter, setLoadingStarter] = useState(false);
 
   const swipe = useSwipe((dir) => setSelectedDay(addDays(day, dir === 'left' ? 1 : -1)));
 
@@ -31,12 +44,57 @@ export default function DiaryPage() {
   const onAdd = useCallback((mealType: MealType, mode: 'search' | 'scan' = 'search') => setPicker({ mealType, mode }), []);
   const onEdit = useCallback((entry: MealEntry, mealType: MealType) => setEditing({ entry, mealType }), []);
 
+  const isFreshEmpty =
+    ready &&
+    foodsReady &&
+    foods.length === 0 &&
+    view.nutrition.calories === 0 &&
+    user?.authMode !== 'demo';
+
+  const loadStarter = async () => {
+    setLoadingStarter(true);
+    try {
+      const pack = createVeganStarterPack();
+      await post('/import', { foods: pack.foods, meals: pack.meals });
+      resetLive();
+      invalidate(() => true);
+      toast.success(`Loaded ${pack.foods.length} plant staples & ${pack.meals.length} high-protein meals`);
+    } catch (e) {
+      reportError(e, 'Could not load starter pack');
+    } finally {
+      setLoadingStarter(false);
+    }
+  };
+
   return (
     <div {...swipe} className="min-h-full">
       {ready ? (
         <DailySummary nutrition={view.nutrition} cost={view.cost} currency={view.currency} goals={goals} />
       ) : (
         <Skeleton className="h-[180px] rounded-xl bg-white/70" />
+      )}
+
+      {isFreshEmpty && (
+        <div className="mt-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
+          <div className="font-semibold text-gray-900">Ready to track? Start in one tap</div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {user?.authMode === 'local'
+              ? 'Everything saves locally in your browser (no account needed). Load our vegan 2g/kg starter foods & meals, import an existing JSON backup, or tap + on any meal below.'
+              : 'Your catalog is empty. Load our vegan 2g/kg starter pack, import a JSON backup, or tap + on any meal below to scan a barcode.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={loadStarter} disabled={loadingStarter}>
+              <Sparkles className="h-4 w-4" />
+              {loadingStarter ? 'Loading…' : 'Load vegan 2g/kg starter pack'}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setLocation('/import')}>
+              <Upload className="h-4 w-4" /> Import backup
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setLocation('/stats')}>
+              <Target className="h-4 w-4" /> Set 2g/kg goal
+            </Button>
+          </div>
+        </div>
       )}
 
       <DateNavigation day={day} onChange={setSelectedDay} />

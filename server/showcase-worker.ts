@@ -11,7 +11,7 @@ const PREFIX = '/nutrito';
 export default {
   async fetch(request: Request, env: ShowcaseEnv): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === PREFIX) {
+    if (url.pathname === '/' || url.pathname === PREFIX) {
       url.pathname = `${PREFIX}/`;
       return Response.redirect(url.toString(), 308);
     }
