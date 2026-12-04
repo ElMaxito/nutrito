@@ -858,7 +858,7 @@ const DE: Record<TranslationKey, string> = {
   'sc.navWays': 'Selber hosten?',
   'sc.navCta': 'Kostenlos starten',
   'sc.navCommunity': 'Community',
-  'sc.h1Lead': 'Deine Ernährung, dein Wissen.',
+  'sc.h1Lead': 'Deine Ernährung, dein Körper, dein Wissen.',
   'sc.h1Tail': 'Kostenlos und ohne Werbung.',
   'sc.githubLabel': 'Quellcode auf GitHub',
   'sc.sub': 'Verfolge Kalorien, Makros, Ballaststoffe, deine Kosten und noch mehr, in Sekunden auf dem Handy.',

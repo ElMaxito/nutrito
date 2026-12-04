@@ -25,7 +25,7 @@ function ogMetaPlugin() {
       if (!publicUrl) return html;
       const imageUrl = `${publicUrl}/og-nutrito.jpg?v=1`;
       const pageUrl = `${publicUrl}/`;
-      const title = 'Nutrito — Deine Ernährung, dein Wissen';
+      const title = 'Nutrito — Deine Ernährung, dein Körper, dein Wissen';
       const desc = 'Verfolge Kalorien, Makros, Ballaststoffe und Essensausgaben in Sekunden auf dem Handy. Dauerhaft kostenlos, ohne Werbung, Open Source.';
       const tags = [
         `<link rel="canonical" href="${pageUrl}" />`,
